@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.6.1
+- Behoben: Die Zielnummer der Rufumleitung wurde nach dem Eintippen nicht angezeigt und der Schalter blieb gesperrt.
+- Das Textfeld nimmt jetzt jede Schreibweise an (Leerzeichen, Bindestriche). Die Anlage räumt die Nummer selbst auf.
+
 ## 0.6.0
 - Neu: Rufumleitung per Schalter. Dazu gibt es einen Schalter, ein Feld für die Zielnummer und ein Feld für die Wartezeit in Sekunden (1 bis 300).
 - Nummer und Wartezeit bleiben erhalten, auch wenn der Schalter ausgeschaltet wird.

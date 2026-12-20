@@ -26,7 +26,6 @@ class ForwardNumber(ForwardEntity, TextEntity):
     _attr_mode = TextMode.TEXT
     _attr_native_min = 0
     _attr_native_max = 30
-    _attr_pattern = r"^[0-9 +/()-]*$"
 
     def __init__(self, coordinator, entry_id: str) -> None:
         super().__init__(coordinator, entry_id, "number")

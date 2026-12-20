@@ -74,6 +74,12 @@ class ForwardEntity(Entity):
         self._attr_unique_id = f"{entry_id}_forward_{key}"
         self._attr_device_info = DeviceInfo(identifiers={(DOMAIN, entry_id)})
 
+    async def async_added_to_hass(self) -> None:
+        """Bei jeder Änderung der Einstellungen den Anzeigezustand erneuern."""
+        self.async_on_remove(
+            self.coordinator.async_add_listener(self.async_write_ha_state)
+        )
+
     async def _changed(self) -> None:
         await self.coordinator.forward.async_save()
         await self.coordinator.async_sync_forward()
