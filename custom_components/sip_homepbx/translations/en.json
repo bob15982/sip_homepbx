@@ -64,6 +64,15 @@
       },
       "dial": {
         "name": "Remote dialing"
+      },
+      "allow_international": {
+        "name": "Allow international calls"
+      },
+      "allow_premium": {
+        "name": "Allow premium numbers"
+      },
+      "allow_emergency": {
+        "name": "Allow emergency 110/112"
       }
     },
     "text": {

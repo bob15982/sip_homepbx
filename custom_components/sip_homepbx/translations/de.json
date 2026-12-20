@@ -64,6 +64,15 @@
       },
       "dial": {
         "name": "Fernwahl"
+      },
+      "allow_international": {
+        "name": "Ausland erlauben"
+      },
+      "allow_premium": {
+        "name": "Teure Nummern erlauben"
+      },
+      "allow_emergency": {
+        "name": "Notruf 110/112 erlauben"
       }
     },
     "text": {

@@ -12,6 +12,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 
+from .blocks import BLOCK_VARIABLES, BlockSettings
 from .dial import DialSettings
 from .forward import ForwardSettings
 from .api import AriAuthError, AriClient, AriConnectionError
@@ -47,6 +48,7 @@ class PbxCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self.client = client
         self.forward = ForwardSettings(hass, entry.entry_id)
         self.dial = DialSettings(hass, entry.entry_id)
+        self.blocks = BlockSettings(hass, entry.entry_id)
 
     async def _async_update_data(self) -> dict[str, Any]:
         try:
@@ -68,6 +70,7 @@ class PbxCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             return {"connected": False, "version": version, "extensions": {}, "trunks": {}, "calls": 0}
         await self.async_sync_forward()
         await self.async_sync_dial()
+        await self.async_sync_blocks()
         extensions: dict[str, str] = {}
         trunks: dict[str, bool] = {}
         for endpoint in endpoints:
@@ -131,3 +134,15 @@ class PbxCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             raise
         except AriConnectionError as err:
             _LOGGER.debug("Fernwahl konnte nicht gemeldet werden: %s", err)
+
+    async def async_sync_blocks(self) -> None:
+        """Bringe die Sperren der Anlage auf den Stand in Home Assistant."""
+        try:
+            for key, variable in BLOCK_VARIABLES.items():
+                wanted = self.blocks.wire_value(key)
+                if await self.client.async_get_global(variable) != wanted:
+                    await self.client.async_set_global(variable, wanted)
+        except AriAuthError:
+            raise
+        except AriConnectionError as err:
+            _LOGGER.debug("Sperren konnten nicht gemeldet werden: %s", err)

@@ -11,6 +11,7 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import PbxConfigEntry
 from .const import DOMAIN
+from .blocks import BLOCK_VARIABLES, BlockEntity
 from .dial import PIN_MIN_LENGTH, DialEntity
 from .forward import ForwardEntity
 
@@ -24,6 +25,10 @@ async def async_setup_entry(
         [
             ForwardSwitch(entry.runtime_data, entry.entry_id),
             DialSwitch(entry.runtime_data, entry.entry_id),
+            *(
+                BlockSwitch(entry.runtime_data, entry.entry_id, key)
+                for key in BLOCK_VARIABLES
+            ),
         ]
     )
 
@@ -82,4 +87,32 @@ class DialSwitch(DialEntity, SwitchEntity):
 
     async def async_turn_off(self, **kwargs: Any) -> None:
         self.coordinator.dial.enabled = False
+        await self._changed()
+
+
+BLOCK_ICONS = {
+    "international": "mdi:earth",
+    "premium": "mdi:currency-eur",
+    "emergency": "mdi:phone-alert",
+}
+
+
+class BlockSwitch(BlockEntity, SwitchEntity):
+    """Erlaubt (an) oder sperrt (aus) eine Art von Zielnummern."""
+
+    def __init__(self, coordinator, entry_id: str, key: str) -> None:
+        super().__init__(coordinator, entry_id, key)
+        self._attr_translation_key = f"allow_{key}"
+        self._attr_icon = BLOCK_ICONS[key]
+
+    @property
+    def is_on(self) -> bool:
+        return self.coordinator.blocks.allowed[self.key]
+
+    async def async_turn_on(self, **kwargs: Any) -> None:
+        self.coordinator.blocks.allowed[self.key] = True
+        await self._changed()
+
+    async def async_turn_off(self, **kwargs: Any) -> None:
+        self.coordinator.blocks.allowed[self.key] = False
         await self._changed()

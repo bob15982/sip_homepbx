@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.8.0
+- Neu: Die Sperren sind jetzt Schalter in Home Assistant: Ausland erlauben, Teure Nummern erlauben, Notruf 110/112 erlauben. Aus heißt gesperrt (Standard).
+- Dafür entfallen die drei Optionen in der App. Braucht die App SIP HomePBX ab Version 0.8.0.
+- Wichtig: Nach dem Update sind Ausland, teure Nummern und Notruf zunächst gesperrt. Schalte sie bei Bedarf ein.
+
 ## 0.7.0
 - Neu: Fernwahl. Mit einer freigegebenen Handynummer die Festnetznummer anrufen, die PIN eingeben und dann beliebige Nummern wählen. Als Absender erscheint die Festnetznummer.
 - Dazu gibt es einen Schalter, ein Feld für die PIN und ein Feld für die erlaubten Handynummern (mehrere mit Komma trennen, jede Schreibweise ist erlaubt).
