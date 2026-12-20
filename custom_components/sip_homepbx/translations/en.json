@@ -63,9 +63,12 @@
     "step": {
       "init": {
         "title": "Call notifications",
-        "description": "Choose the notification service that reports incoming and missed calls, for example your phone with the HA app (mobile_app_…). Leave empty for no notification.",
+        "description": "Choose where incoming and missed calls are reported. You can pick several targets. Everything is optional.",
         "data": {
-          "notify_service": "Notification service"
+          "notify_services": "Phones and notification services (for example mobile_app_…, alexa_media_…)",
+          "notify_entities": "Devices with a notify entity (for example Alexa)",
+          "speakers": "Speakers for an announcement",
+          "tts_entity": "Text-to-speech for the announcement (required for speakers)"
         }
       }
     }

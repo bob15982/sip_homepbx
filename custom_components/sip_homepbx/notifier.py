@@ -1,0 +1,109 @@
+"""Meldungen bei Anrufen: Handys, Alexa und andere Geräte, Lautsprecher mit Ansage."""
+
+from __future__ import annotations
+
+import logging
+from typing import Any
+
+from homeassistant.config_entries import ConfigEntry
+from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError
+
+from .const import (
+    CONF_NOTIFY_ENTITIES,
+    CONF_NOTIFY_SERVICE,
+    CONF_NOTIFY_SERVICES,
+    CONF_SPEAKERS,
+    CONF_TTS_ENTITY,
+    NOTIFY_TAG,
+)
+
+_LOGGER = logging.getLogger(__name__)
+
+
+def notify_services(entry: ConfigEntry) -> list[str]:
+    """Gewählte Benachrichtigungsdienste (kennt auch die alte Einzelwahl)."""
+    services = list(entry.options.get(CONF_NOTIFY_SERVICES) or [])
+    old = entry.options.get(CONF_NOTIFY_SERVICE)
+    if old and old not in services:
+        services.append(old)
+    return services
+
+
+def _who(call: dict[str, Any]) -> str:
+    if call.get("name"):
+        return f"{call['name']} ({call['number']})"
+    return call["number"]
+
+
+async def async_notify_call(
+    hass: HomeAssistant, entry: ConfigEntry, kind: str, call: dict[str, Any]
+) -> None:
+    """Melde ein Anruf-Ereignis an alle gewählten Ziele."""
+    who = _who(call)
+    title = "Eingehender Anruf" if kind == "incoming" else "Verpasster Anruf"
+
+    for service in notify_services(entry):
+        mobile = service.startswith("mobile_app_")
+        if kind == "answered":
+            if mobile:
+                await _call(
+                    hass,
+                    service,
+                    {"message": "clear_notification", "data": {"tag": NOTIFY_TAG}},
+                )
+            continue
+        if kind not in ("incoming", "missed"):
+            continue
+        payload: dict[str, Any] = {"title": title, "message": who}
+        if mobile:
+            payload["data"] = {
+                "tag": NOTIFY_TAG,
+                "channel": "Anrufe",
+                "importance": "high",
+                "ttl": 0,
+                "priority": "high",
+            }
+        await _call(hass, service, payload)
+
+    entities = entry.options.get(CONF_NOTIFY_ENTITIES) or []
+    if entities and kind in ("incoming", "missed"):
+        try:
+            await hass.services.async_call(
+                "notify",
+                "send_message",
+                {"entity_id": entities, "title": title, "message": who},
+                blocking=False,
+            )
+        except HomeAssistantError as err:
+            _LOGGER.warning("Meldung an %s fehlgeschlagen: %s", entities, err)
+
+    speakers = entry.options.get(CONF_SPEAKERS) or []
+    tts_entity = entry.options.get(CONF_TTS_ENTITY)
+    if speakers and tts_entity and kind == "incoming":
+        spoken = call["name"] or call["number"]
+        if spoken == "Unbekannt":
+            message = "Eingehender Anruf von einer unbekannten Nummer"
+        else:
+            message = f"Eingehender Anruf von {spoken}"
+        try:
+            await hass.services.async_call(
+                "tts",
+                "speak",
+                {
+                    "entity_id": tts_entity,
+                    "media_player_entity_id": speakers,
+                    "message": message,
+                    "language": hass.config.language,
+                },
+                blocking=False,
+            )
+        except HomeAssistantError as err:
+            _LOGGER.warning("Ansage auf %s fehlgeschlagen: %s", speakers, err)
+
+
+async def _call(hass: HomeAssistant, service: str, payload: dict[str, Any]) -> None:
+    try:
+        await hass.services.async_call("notify", service, payload, blocking=False)
+    except HomeAssistantError as err:
+        _LOGGER.warning("Meldung über notify.%s fehlgeschlagen: %s", service, err)

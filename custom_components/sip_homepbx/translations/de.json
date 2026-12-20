@@ -63,9 +63,12 @@
     "step": {
       "init": {
         "title": "Meldung bei Anrufen",
-        "description": "Wähle den Benachrichtigungsdienst, über den eingehende und verpasste Anrufe gemeldet werden, zum Beispiel das Handy mit der HA-App (mobile_app_…). Leer lassen für keine Meldung.",
+        "description": "Wähle, wo eingehende und verpasste Anrufe gemeldet werden. Du kannst mehrere Ziele wählen. Alles ist optional.",
         "data": {
-          "notify_service": "Benachrichtigungsdienst"
+          "notify_services": "Handys und Benachrichtigungsdienste (zum Beispiel mobile_app_…, alexa_media_…)",
+          "notify_entities": "Geräte mit Meldungs-Entität (zum Beispiel Alexa)",
+          "speakers": "Lautsprecher für eine Ansage",
+          "tts_entity": "Sprachausgabe für die Ansage (nötig für Lautsprecher)"
         }
       }
     }

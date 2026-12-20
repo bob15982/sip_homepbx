@@ -19,6 +19,8 @@ from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_PORT, CONF_USERNA
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.service_info.hassio import HassioServiceInfo
 from homeassistant.helpers.selector import (
+    EntitySelector,
+    EntitySelectorConfig,
     SelectSelector,
     SelectSelectorConfig,
     SelectSelectorMode,
@@ -28,7 +30,16 @@ from homeassistant.helpers.selector import (
 )
 
 from .api import AriAuthError, AriClient, AriConnectionError
-from .const import CONF_NOTIFY_SERVICE, DEFAULT_PORT, DOMAIN
+from .const import (
+    CONF_NOTIFY_ENTITIES,
+    CONF_NOTIFY_SERVICE,
+    CONF_NOTIFY_SERVICES,
+    CONF_SPEAKERS,
+    CONF_TTS_ENTITY,
+    DEFAULT_PORT,
+    DOMAIN,
+)
+from .notifier import notify_services
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -45,26 +56,46 @@ class SipHomePbxOptionsFlow(OptionsFlowWithReload):
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         if user_input is not None:
-            return self.async_create_entry(data=user_input)
+            # Die alte Einzelwahl ist in der Liste aufgegangen.
+            return self.async_create_entry(
+                data={k: v for k, v in user_input.items() if k != CONF_NOTIFY_SERVICE}
+            )
         services = sorted(
             name
             for name in self.hass.services.async_services_for_domain("notify")
             if name != "send_message"
         )
-        selector = SelectSelector(
+        service_selector = SelectSelector(
             SelectSelectorConfig(
-                options=services, custom_value=True, mode=SelectSelectorMode.DROPDOWN
+                options=services,
+                multiple=True,
+                custom_value=True,
+                mode=SelectSelectorMode.DROPDOWN,
             )
         )
-        current = self.config_entry.options.get(CONF_NOTIFY_SERVICE)
+        options = self.config_entry.options
         return self.async_show_form(
             step_id="init",
             data_schema=vol.Schema(
                 {
                     vol.Optional(
-                        CONF_NOTIFY_SERVICE,
-                        description={"suggested_value": current},
-                    ): selector
+                        CONF_NOTIFY_SERVICES,
+                        description={"suggested_value": notify_services(self.config_entry)},
+                    ): service_selector,
+                    vol.Optional(
+                        CONF_NOTIFY_ENTITIES,
+                        description={"suggested_value": options.get(CONF_NOTIFY_ENTITIES)},
+                    ): EntitySelector(EntitySelectorConfig(domain="notify", multiple=True)),
+                    vol.Optional(
+                        CONF_SPEAKERS,
+                        description={"suggested_value": options.get(CONF_SPEAKERS)},
+                    ): EntitySelector(
+                        EntitySelectorConfig(domain="media_player", multiple=True)
+                    ),
+                    vol.Optional(
+                        CONF_TTS_ENTITY,
+                        description={"suggested_value": options.get(CONF_TTS_ENTITY)},
+                    ): EntitySelector(EntitySelectorConfig(domain="tts")),
                 }
             ),
         )
