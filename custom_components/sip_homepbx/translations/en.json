@@ -70,6 +70,13 @@
           "speakers": "Speakers for an announcement",
           "tts_entity": "Text-to-speech for the announcement (required for speakers)",
           "notify_offline": "Report when an extension has been offline for more than 2 minutes"
+        },
+        "data_description": {
+          "notify_services": "Phones that get a notification on a call.",
+          "notify_entities": "For example Alexa devices that accept notifications as an entity.",
+          "speakers": "These speakers announce the call.",
+          "tts_entity": "Needed for announcements on speakers.",
+          "notify_offline": "You get a notice when calls no longer reach that extension."
         }
       }
     }
