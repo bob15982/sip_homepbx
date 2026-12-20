@@ -6,13 +6,13 @@ from homeassistant.components.binary_sensor import (
     BinarySensorDeviceClass,
     BinarySensorEntity,
 )
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from . import PbxConfigEntry
-from .const import DOMAIN
+from .const import DOMAIN, STATE_OFFLINE
 from .coordinator import PbxCoordinator
 
 
@@ -22,7 +22,22 @@ async def async_setup_entry(
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     """Lege die Binärsensoren an."""
-    async_add_entities([PbxConnectedSensor(entry.runtime_data, entry)])
+    coordinator = entry.runtime_data
+    async_add_entities([PbxConnectedSensor(coordinator, entry)])
+
+    known: set[str] = set()
+
+    @callback
+    def _add_new() -> None:
+        new = set(coordinator.data["extensions"]) - known
+        if new:
+            known.update(new)
+            async_add_entities(
+                [ExtensionRegisteredSensor(coordinator, entry, ext) for ext in sorted(new)]
+            )
+
+    _add_new()
+    entry.async_on_unload(coordinator.async_add_listener(_add_new))
 
 
 class PbxConnectedSensor(CoordinatorEntity[PbxCoordinator], BinarySensorEntity):
@@ -46,3 +61,33 @@ class PbxConnectedSensor(CoordinatorEntity[PbxCoordinator], BinarySensorEntity):
     def is_on(self) -> bool:
         """Anlage erreichbar?"""
         return bool(self.coordinator.data["connected"])
+
+
+class ExtensionRegisteredSensor(CoordinatorEntity[PbxCoordinator], BinarySensorEntity):
+    """Zeigt, ob ein Telefon an dieser Nebenstelle angemeldet ist."""
+
+    _attr_has_entity_name = True
+    _attr_translation_key = "extension_registered"
+    _attr_device_class = BinarySensorDeviceClass.CONNECTIVITY
+
+    def __init__(
+        self, coordinator: PbxCoordinator, entry: PbxConfigEntry, ext: str
+    ) -> None:
+        super().__init__(coordinator)
+        self._ext = ext
+        self._attr_unique_id = f"{entry.entry_id}_{ext}_registered"
+        self._attr_translation_placeholders = {"ext": ext}
+        self._attr_device_info = DeviceInfo(
+            identifiers={(DOMAIN, f"{entry.entry_id}_{ext}")},
+            name=f"Nebenstelle {ext}",
+            manufacturer="SIP HomePBX",
+            via_device=(DOMAIN, entry.entry_id),
+        )
+
+    @property
+    def available(self) -> bool:
+        return super().available and self.coordinator.data["connected"]
+
+    @property
+    def is_on(self) -> bool:
+        return self.coordinator.data["extensions"].get(self._ext, STATE_OFFLINE) != STATE_OFFLINE

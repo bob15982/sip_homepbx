@@ -1,0 +1,88 @@
+"""Sensoren: Status je Nebenstelle und Anzahl aktiver Gespräche."""
+
+from __future__ import annotations
+
+from homeassistant.components.sensor import (
+    SensorDeviceClass,
+    SensorEntity,
+    SensorStateClass,
+)
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers.device_registry import DeviceInfo
+from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
+from homeassistant.helpers.update_coordinator import CoordinatorEntity
+
+from . import PbxConfigEntry
+from .const import DOMAIN, STATE_IDLE, STATE_IN_CALL, STATE_OFFLINE
+from .coordinator import PbxCoordinator
+
+
+async def async_setup_entry(
+    hass: HomeAssistant,
+    entry: PbxConfigEntry,
+    async_add_entities: AddConfigEntryEntitiesCallback,
+) -> None:
+    """Lege die Sensoren an, auch für später hinzukommende Nebenstellen."""
+    coordinator = entry.runtime_data
+    async_add_entities([ActiveCallsSensor(coordinator, entry)])
+
+    known: set[str] = set()
+
+    @callback
+    def _add_new() -> None:
+        new = set(coordinator.data["extensions"]) - known
+        if new:
+            known.update(new)
+            async_add_entities(
+                [ExtensionStatusSensor(coordinator, entry, ext) for ext in sorted(new)]
+            )
+
+    _add_new()
+    entry.async_on_unload(coordinator.async_add_listener(_add_new))
+
+
+class ActiveCallsSensor(CoordinatorEntity[PbxCoordinator], SensorEntity):
+    """Anzahl der aktuell aktiven Gesprächskanäle."""
+
+    _attr_has_entity_name = True
+    _attr_translation_key = "active_calls"
+    _attr_state_class = SensorStateClass.MEASUREMENT
+
+    def __init__(self, coordinator: PbxCoordinator, entry: PbxConfigEntry) -> None:
+        super().__init__(coordinator)
+        self._attr_unique_id = f"{entry.entry_id}_active_calls"
+        self._attr_device_info = DeviceInfo(identifiers={(DOMAIN, entry.entry_id)})
+
+    @property
+    def native_value(self) -> int:
+        return self.coordinator.data["calls"]
+
+
+class ExtensionStatusSensor(CoordinatorEntity[PbxCoordinator], SensorEntity):
+    """Status einer Nebenstelle: offline, frei oder im Gespräch."""
+
+    _attr_has_entity_name = True
+    _attr_translation_key = "extension_status"
+    _attr_device_class = SensorDeviceClass.ENUM
+    _attr_options = [STATE_OFFLINE, STATE_IDLE, STATE_IN_CALL]
+
+    def __init__(
+        self, coordinator: PbxCoordinator, entry: PbxConfigEntry, ext: str
+    ) -> None:
+        super().__init__(coordinator)
+        self._ext = ext
+        self._attr_unique_id = f"{entry.entry_id}_{ext}_status"
+        self._attr_device_info = DeviceInfo(
+            identifiers={(DOMAIN, f"{entry.entry_id}_{ext}")},
+            name=f"Nebenstelle {ext}",
+            manufacturer="SIP HomePBX",
+            via_device=(DOMAIN, entry.entry_id),
+        )
+
+    @property
+    def available(self) -> bool:
+        return super().available and self.coordinator.data["connected"]
+
+    @property
+    def native_value(self) -> str:
+        return self.coordinator.data["extensions"].get(self._ext, STATE_OFFLINE)

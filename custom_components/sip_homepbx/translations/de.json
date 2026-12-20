@@ -33,6 +33,22 @@
     "binary_sensor": {
       "connected": {
         "name": "Verbunden"
+      },
+      "extension_registered": {
+        "name": "Angemeldet"
+      }
+    },
+    "sensor": {
+      "active_calls": {
+        "name": "Aktive Gespräche"
+      },
+      "extension_status": {
+        "name": "Status",
+        "state": {
+          "offline": "Offline",
+          "idle": "Frei",
+          "in_call": "Im Gespräch"
+        }
       }
     }
   }

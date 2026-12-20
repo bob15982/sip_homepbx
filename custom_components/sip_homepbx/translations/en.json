@@ -33,6 +33,22 @@
     "binary_sensor": {
       "connected": {
         "name": "Connected"
+      },
+      "extension_registered": {
+        "name": "Registered"
+      }
+    },
+    "sensor": {
+      "active_calls": {
+        "name": "Active calls"
+      },
+      "extension_status": {
+        "name": "Status",
+        "state": {
+          "offline": "Offline",
+          "idle": "Idle",
+          "in_call": "In call"
+        }
       }
     }
   }
