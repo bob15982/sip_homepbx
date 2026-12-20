@@ -43,3 +43,5 @@ Stand: 20.12.2026. Alles hier wurde Schritt für Schritt abgestimmt.
 - Aussagen zu Linphone-Provisionierung und Push-Diensten vor dem Bau von Meilenstein 5 prüfen.
 
 - Meilenstein 3 (Stand 0.2.0): Nebenstellen per App-Option, Status-Entitäten je Nebenstelle (angemeldet, Status), aktive Gespräche. Offen: Anruf-Ereignisse, Aktionen (Anrufen/Auflegen), automatische Anlage der Nebenstellen durch die Integration.
+
+- Meilenstein 4 (Stand 0.4.0): Anschlüsse zum Amt (Fritz!Box und generisch), Wählregeln, Entität "Anschluss verbunden". Offen: Anbieter-Vorlagen, TLS, Anschluss-Status per Registrierung statt Erreichbarkeit.

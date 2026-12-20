@@ -18,6 +18,7 @@ from .const import (
     STATE_IDLE,
     STATE_IN_CALL,
     STATE_OFFLINE,
+    TRUNK_PREFIX,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -45,7 +46,7 @@ class PbxCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             raise ConfigEntryAuthFailed from err
         except AriConnectionError:
             # Keine Ausnahme: "nicht erreichbar" ist ein gültiger Zustand.
-            return {"connected": False, "version": None, "extensions": {}, "calls": 0}
+            return {"connected": False, "version": None, "extensions": {}, "trunks": {}, "calls": 0}
         version = (info.get("system") or {}).get("version") or info.get(
             "build", {}
         ).get("version")
@@ -55,10 +56,16 @@ class PbxCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         except AriAuthError as err:
             raise ConfigEntryAuthFailed from err
         except AriConnectionError:
-            return {"connected": False, "version": version, "extensions": {}, "calls": 0}
+            return {"connected": False, "version": version, "extensions": {}, "trunks": {}, "calls": 0}
         extensions: dict[str, str] = {}
+        trunks: dict[str, bool] = {}
         for endpoint in endpoints:
             ext = endpoint["resource"]
+            if ext.startswith(TRUNK_PREFIX):
+                trunks[ext.removeprefix(TRUNK_PREFIX)] = (
+                    endpoint.get("state") == "online"
+                )
+                continue
             if endpoint.get("state") != "online":
                 extensions[ext] = STATE_OFFLINE
             elif endpoint.get("channel_ids"):
@@ -69,5 +76,6 @@ class PbxCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             "connected": True,
             "version": version,
             "extensions": extensions,
+            "trunks": trunks,
             "calls": len(channels),
         }

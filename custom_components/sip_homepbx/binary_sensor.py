@@ -36,8 +36,21 @@ async def async_setup_entry(
                 [ExtensionRegisteredSensor(coordinator, entry, ext) for ext in sorted(new)]
             )
 
+    known_trunks: set[str] = set()
+
+    @callback
+    def _add_new_trunks() -> None:
+        new = set(coordinator.data["trunks"]) - known_trunks
+        if new:
+            known_trunks.update(new)
+            async_add_entities(
+                [TrunkConnectedSensor(coordinator, entry, name) for name in sorted(new)]
+            )
+
     _add_new()
+    _add_new_trunks()
     entry.async_on_unload(coordinator.async_add_listener(_add_new))
+    entry.async_on_unload(coordinator.async_add_listener(_add_new_trunks))
 
 
 class PbxConnectedSensor(CoordinatorEntity[PbxCoordinator], BinarySensorEntity):
@@ -91,3 +104,32 @@ class ExtensionRegisteredSensor(CoordinatorEntity[PbxCoordinator], BinarySensorE
     @property
     def is_on(self) -> bool:
         return self.coordinator.data["extensions"].get(self._ext, STATE_OFFLINE) != STATE_OFFLINE
+
+
+class TrunkConnectedSensor(CoordinatorEntity[PbxCoordinator], BinarySensorEntity):
+    """Zeigt, ob der Anschluss zum Amt (Fritz!Box oder Anbieter) antwortet."""
+
+    _attr_has_entity_name = True
+    _attr_translation_key = "trunk_connected"
+    _attr_device_class = BinarySensorDeviceClass.CONNECTIVITY
+
+    def __init__(
+        self, coordinator: PbxCoordinator, entry: PbxConfigEntry, name: str
+    ) -> None:
+        super().__init__(coordinator)
+        self._name = name
+        self._attr_unique_id = f"{entry.entry_id}_trunk_{name}_connected"
+        self._attr_device_info = DeviceInfo(
+            identifiers={(DOMAIN, f"{entry.entry_id}_trunk_{name}")},
+            name=f"Anschluss {name}",
+            manufacturer="SIP HomePBX",
+            via_device=(DOMAIN, entry.entry_id),
+        )
+
+    @property
+    def available(self) -> bool:
+        return super().available and self.coordinator.data["connected"]
+
+    @property
+    def is_on(self) -> bool:
+        return bool(self.coordinator.data["trunks"].get(self._name))

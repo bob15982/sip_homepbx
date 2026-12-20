@@ -40,6 +40,9 @@
       },
       "extension_registered": {
         "name": "Registered"
+      },
+      "trunk_connected": {
+        "name": "Connected"
       }
     },
     "sensor": {

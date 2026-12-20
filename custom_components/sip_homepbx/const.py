@@ -12,3 +12,5 @@ PLATFORMS: list[Platform] = [Platform.BINARY_SENSOR, Platform.SENSOR]
 STATE_OFFLINE = "offline"
 STATE_IDLE = "idle"
 STATE_IN_CALL = "in_call"
+
+TRUNK_PREFIX = "trunk-"
