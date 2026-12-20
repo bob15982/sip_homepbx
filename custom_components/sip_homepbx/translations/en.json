@@ -1,0 +1,39 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect to the phone system",
+        "description": "Address and credentials of the Asterisk interface (ARI) of your phone system.",
+        "data": {
+          "host": "Host",
+          "port": "Port",
+          "username": "Username",
+          "password": "Password"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Renew sign-in",
+        "description": "The phone system rejected the sign-in. Please enter the current password.",
+        "data": {
+          "password": "Password"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "The phone system cannot be reached.",
+      "invalid_auth": "Username or password is wrong.",
+      "unknown": "Unexpected error."
+    },
+    "abort": {
+      "already_configured": "This phone system is already set up.",
+      "reauth_successful": "Sign-in was renewed."
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "connected": {
+        "name": "Connected"
+      }
+    }
+  }
+}
