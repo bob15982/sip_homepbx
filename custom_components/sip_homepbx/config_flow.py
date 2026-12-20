@@ -11,6 +11,7 @@ import voluptuous as vol
 from homeassistant.config_entries import ConfigFlow, ConfigFlowResult
 from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_PORT, CONF_USERNAME
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.service_info.hassio import HassioServiceInfo
 from homeassistant.helpers.selector import (
     TextSelector,
     TextSelectorConfig,
@@ -22,6 +23,9 @@ from .const import DEFAULT_PORT, DOMAIN
 
 _LOGGER = logging.getLogger(__name__)
 
+APP_UNIQUE_ID = "homepbx_app"
+APP_HOSTS = {"127.0.0.1", "localhost"}
+
 PASSWORD_SELECTOR = TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD))
 
 
@@ -29,6 +33,7 @@ class SipHomePbxConfigFlow(ConfigFlow, domain=DOMAIN):
     """Config Flow für SIP HomePBX."""
 
     VERSION = 1
+    _discovered: dict[str, Any]
 
     async def _async_test(
         self, host: str, port: int, username: str, password: str
@@ -82,6 +87,43 @@ class SipHomePbxConfigFlow(ConfigFlow, domain=DOMAIN):
             ),
             errors=errors,
         )
+
+    async def async_step_hassio(
+        self, discovery_info: HassioServiceInfo
+    ) -> ConfigFlowResult:
+        """Die Asterisk-App meldet sich selbst (Supervisor-Erkennung)."""
+        config = discovery_info.config
+        data = {
+            CONF_HOST: config[CONF_HOST],
+            CONF_PORT: config[CONF_PORT],
+            CONF_USERNAME: config[CONF_USERNAME],
+            CONF_PASSWORD: config[CONF_PASSWORD],
+        }
+        # Eine bereits von Hand eingerichtete Anlage derselben App übernehmen.
+        for entry in self._async_current_entries():
+            if entry.unique_id == APP_UNIQUE_ID or entry.data.get(CONF_HOST) in (
+                APP_HOSTS | {data[CONF_HOST]}
+            ):
+                return self.async_update_reload_and_abort(
+                    entry, data_updates=data, reason="already_configured"
+                )
+        await self.async_set_unique_id(APP_UNIQUE_ID)
+        self._abort_if_unique_id_configured(updates=data)
+        error = await self._async_test(
+            data[CONF_HOST], data[CONF_PORT], data[CONF_USERNAME], data[CONF_PASSWORD]
+        )
+        if error is not None:
+            return self.async_abort(reason=error)
+        self._discovered = data
+        return await self.async_step_hassio_confirm()
+
+    async def async_step_hassio_confirm(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Einrichtung der gefundenen App bestätigen."""
+        if user_input is not None:
+            return self.async_create_entry(title="HomePBX", data=self._discovered)
+        return self.async_show_form(step_id="hassio_confirm")
 
     async def async_step_reauth(
         self, entry_data: Mapping[str, Any]

@@ -17,6 +17,10 @@
         "data": {
           "password": "Passwort"
         }
+      },
+      "hassio_confirm": {
+        "title": "Telefonanlage gefunden",
+        "description": "Die App SIP HomePBX läuft auf diesem System. Soll sie eingerichtet werden? Zugangsdaten sind nicht nötig."
       }
     },
     "error": {

@@ -17,6 +17,10 @@
         "data": {
           "password": "Password"
         }
+      },
+      "hassio_confirm": {
+        "title": "Phone system found",
+        "description": "The SIP HomePBX app is running on this system. Set it up? No credentials needed."
       }
     },
     "error": {
