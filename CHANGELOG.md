@@ -1,5 +1,12 @@
 # Änderungen
 
+## 0.7.0
+- Neu: Fernwahl. Mit einer freigegebenen Handynummer die Festnetznummer anrufen, die PIN eingeben und dann beliebige Nummern wählen. Als Absender erscheint die Festnetznummer.
+- Dazu gibt es einen Schalter, ein Feld für die PIN und ein Feld für die erlaubten Handynummern (mehrere mit Komma trennen, jede Schreibweise ist erlaubt).
+- Die PIN wird nie angezeigt. Das Feld zeigt nur Sternchen, wenn eine PIN gesetzt ist. Sie braucht mindestens 4 Ziffern.
+- Nach 6 falschen PINs schaltet sich die Fernwahl aus und Home Assistant zeigt eine Meldung.
+- Braucht die App SIP HomePBX ab Version 0.7.0.
+
 ## 0.6.1
 - Behoben: Die Zielnummer der Rufumleitung wurde nach dem Eintippen nicht angezeigt und der Schalter blieb gesperrt.
 - Das Textfeld nimmt jetzt jede Schreibweise an (Leerzeichen, Bindestriche). Die Anlage räumt die Nummer selbst auf.

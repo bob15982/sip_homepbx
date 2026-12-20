@@ -6,14 +6,19 @@ from datetime import timedelta
 import logging
 from typing import Any
 
+from homeassistant.components import persistent_notification
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 
+from .dial import DialSettings
 from .forward import ForwardSettings
 from .api import AriAuthError, AriClient, AriConnectionError
 from .const import (
+    DIAL_FAIL_VARIABLE,
+    DIAL_LOCK_LIMIT,
+    DIAL_VARIABLE,
     DOMAIN,
     FORWARD_VARIABLE,
     SCAN_INTERVAL_SECONDS,
@@ -41,6 +46,7 @@ class PbxCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         )
         self.client = client
         self.forward = ForwardSettings(hass, entry.entry_id)
+        self.dial = DialSettings(hass, entry.entry_id)
 
     async def _async_update_data(self) -> dict[str, Any]:
         try:
@@ -61,6 +67,7 @@ class PbxCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         except AriConnectionError:
             return {"connected": False, "version": version, "extensions": {}, "trunks": {}, "calls": 0}
         await self.async_sync_forward()
+        await self.async_sync_dial()
         extensions: dict[str, str] = {}
         trunks: dict[str, bool] = {}
         for endpoint in endpoints:
@@ -94,3 +101,33 @@ class PbxCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             raise
         except AriConnectionError as err:
             _LOGGER.debug("Rufumleitung konnte nicht gemeldet werden: %s", err)
+
+    async def async_sync_dial(self) -> None:
+        """Bringe die Fernwahl der Anlage auf den Stand in Home Assistant."""
+        wanted = self.dial.wire_value()
+        try:
+            raw = await self.client.async_get_global(DIAL_FAIL_VARIABLE)
+            try:
+                fails = int(raw or 0)
+            except ValueError:
+                fails = 0
+            if raw is None or raw == "" or fails >= DIAL_LOCK_LIMIT:
+                await self.client.async_set_global(DIAL_FAIL_VARIABLE, "0")
+            if fails >= DIAL_LOCK_LIMIT and self.dial.enabled:
+                # Zu viele falsche PINs: Fernwahl ausschalten und Bescheid geben
+                self.dial.enabled = False
+                await self.dial.async_save()
+                wanted = "0"
+                persistent_notification.async_create(
+                    self.hass,
+                    "Die Fernwahl wurde ausgeschaltet, weil mehrfach eine falsche PIN "
+                    "eingegeben wurde. Bitte ändere die PIN und schalte sie wieder ein.",
+                    title="SIP HomePBX",
+                    notification_id=f"{DOMAIN}_dial_locked",
+                )
+            if await self.client.async_get_global(DIAL_VARIABLE) != wanted:
+                await self.client.async_set_global(DIAL_VARIABLE, wanted)
+        except AriAuthError:
+            raise
+        except AriConnectionError as err:
+            _LOGGER.debug("Fernwahl konnte nicht gemeldet werden: %s", err)

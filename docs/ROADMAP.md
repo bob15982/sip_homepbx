@@ -66,7 +66,7 @@ Stand: 20.12.2026. Alles hier wurde Schritt für Schritt abgestimmt.
 
 ## Grundsatz: alle Einstellungen an einem Platz (Entscheidung 2026-12-20)
 - Einstellungen gehören in die Integration, nicht in die App. Kein Hin und Her.
-- Schon in der Integration: Rufumleitung (Schalter, Zielnummer, Wartezeit), Meldungen.
+- Schon in der Integration: Rufumleitung (Schalter, Zielnummer, Wartezeit), Fernwahl (Schalter, PIN, erlaubte Nummern), Meldungen.
 - Als Nächstes aus der App in die Integration verlegen: Nebenstellen, Anschlüsse, Sperren (Ausland, teure Nummern, Notruf), SIP-Protokoll.
 - Weg dahin: Die Integration legt die Einstellungen in der Anlage ab, die App liest sie und lädt die Konfiguration neu.
 - Die App behält nur, was sie zum Starten braucht (ARI-Zugang, Ports).

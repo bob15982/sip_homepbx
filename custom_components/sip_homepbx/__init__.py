@@ -33,6 +33,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: PbxConfigEntry) -> bool:
     )
     coordinator = PbxCoordinator(hass, entry, client)
     await coordinator.forward.async_load()
+    await coordinator.dial.async_load()
     await coordinator.async_config_entry_first_refresh()
     entry.runtime_data = coordinator
 

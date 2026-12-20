@@ -11,6 +11,7 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import PbxConfigEntry
 from .const import DOMAIN
+from .dial import PIN_MIN_LENGTH, DialEntity
 from .forward import ForwardEntity
 
 
@@ -19,7 +20,12 @@ async def async_setup_entry(
     entry: PbxConfigEntry,
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
-    async_add_entities([ForwardSwitch(entry.runtime_data, entry.entry_id)])
+    async_add_entities(
+        [
+            ForwardSwitch(entry.runtime_data, entry.entry_id),
+            DialSwitch(entry.runtime_data, entry.entry_id),
+        ]
+    )
 
 
 class ForwardSwitch(ForwardEntity, SwitchEntity):
@@ -45,4 +51,35 @@ class ForwardSwitch(ForwardEntity, SwitchEntity):
 
     async def async_turn_off(self, **kwargs: Any) -> None:
         self.coordinator.forward.enabled = False
+        await self._changed()
+
+
+class DialSwitch(DialEntity, SwitchEntity):
+    """Fernwahl an/aus. PIN und erlaubte Nummern bleiben beim Ausschalten erhalten."""
+
+    _attr_translation_key = "dial"
+    _attr_icon = "mdi:phone-dial"
+
+    def __init__(self, coordinator, entry_id: str) -> None:
+        super().__init__(coordinator, entry_id, "enabled")
+
+    @property
+    def is_on(self) -> bool:
+        return self.coordinator.dial.enabled
+
+    async def async_turn_on(self, **kwargs: Any) -> None:
+        dial = self.coordinator.dial
+        if len(dial.pin) < PIN_MIN_LENGTH:
+            raise ServiceValidationError(
+                translation_domain=DOMAIN, translation_key="dial_pin_missing"
+            )
+        if not dial.numbers:
+            raise ServiceValidationError(
+                translation_domain=DOMAIN, translation_key="dial_numbers_missing"
+            )
+        dial.enabled = True
+        await self._changed()
+
+    async def async_turn_off(self, **kwargs: Any) -> None:
+        self.coordinator.dial.enabled = False
         await self._changed()

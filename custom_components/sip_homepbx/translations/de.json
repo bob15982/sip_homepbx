@@ -61,11 +61,20 @@
     "switch": {
       "forward": {
         "name": "Rufumleitung"
+      },
+      "dial": {
+        "name": "Fernwahl"
       }
     },
     "text": {
       "forward_number": {
         "name": "Rufumleitung Zielnummer"
+      },
+      "dial_pin": {
+        "name": "Fernwahl PIN"
+      },
+      "dial_numbers": {
+        "name": "Fernwahl erlaubte Nummern"
       }
     },
     "number": {
@@ -99,6 +108,15 @@
   "exceptions": {
     "forward_number_missing": {
       "message": "Bitte zuerst eine Zielnummer eintragen."
+    },
+    "dial_pin_missing": {
+      "message": "Bitte zuerst eine PIN mit mindestens 4 Ziffern eintragen."
+    },
+    "dial_numbers_missing": {
+      "message": "Bitte zuerst mindestens eine erlaubte Handynummer eintragen."
+    },
+    "dial_pin_short": {
+      "message": "Die PIN braucht mindestens 4 Ziffern."
     }
   }
 }

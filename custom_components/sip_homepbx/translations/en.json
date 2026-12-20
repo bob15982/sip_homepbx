@@ -61,11 +61,20 @@
     "switch": {
       "forward": {
         "name": "Call forwarding"
+      },
+      "dial": {
+        "name": "Remote dialing"
       }
     },
     "text": {
       "forward_number": {
         "name": "Call forwarding target number"
+      },
+      "dial_pin": {
+        "name": "Remote dialing PIN"
+      },
+      "dial_numbers": {
+        "name": "Remote dialing allowed numbers"
       }
     },
     "number": {
@@ -99,6 +108,15 @@
   "exceptions": {
     "forward_number_missing": {
       "message": "Please enter a target number first."
+    },
+    "dial_pin_missing": {
+      "message": "Please enter a PIN with at least 4 digits first."
+    },
+    "dial_numbers_missing": {
+      "message": "Please enter at least one allowed mobile number first."
+    },
+    "dial_pin_short": {
+      "message": "The PIN needs at least 4 digits."
     }
   }
 }
