@@ -63,3 +63,10 @@ Stand: 20.12.2026. Alles hier wurde Schritt für Schritt abgestimmt.
 ## 0.5.3
 - Alte, leere Geräte lassen sich in der Oberfläche löschen (z. B. früherer "Nebenstelle trunk-dg").
 - Rufumleitung mit frei wählbarer Wartezeit liegt in der App (0.5.0): `forward_number`, `forward_after`.
+
+## Grundsatz: alle Einstellungen an einem Platz (Entscheidung 2026-12-20)
+- Einstellungen gehören in die Integration, nicht in die App. Kein Hin und Her.
+- Schon in der Integration: Rufumleitung (Schalter, Zielnummer, Wartezeit), Meldungen.
+- Als Nächstes aus der App in die Integration verlegen: Nebenstellen, Anschlüsse, Sperren (Ausland, teure Nummern, Notruf), SIP-Protokoll.
+- Weg dahin: Die Integration legt die Einstellungen in der Anlage ab, die App liest sie und lädt die Konfiguration neu.
+- Die App behält nur, was sie zum Starten braucht (ARI-Zugang, Ports).
