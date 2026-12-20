@@ -68,7 +68,8 @@
           "notify_services": "Handys und Benachrichtigungsdienste (zum Beispiel mobile_app_…, alexa_media_…)",
           "notify_entities": "Geräte mit Meldungs-Entität (zum Beispiel Alexa)",
           "speakers": "Lautsprecher für eine Ansage",
-          "tts_entity": "Sprachausgabe für die Ansage (nötig für Lautsprecher)"
+          "tts_entity": "Sprachausgabe für die Ansage (nötig für Lautsprecher)",
+          "notify_offline": "Melden, wenn eine Nebenstelle länger als 2 Minuten abgemeldet ist"
         }
       }
     }

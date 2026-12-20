@@ -15,6 +15,7 @@ from .calls import CallTracker
 from .const import EVENT_CALL, EVENTS_APP, PLATFORMS
 from .coordinator import PbxCoordinator
 from .notifier import async_notify_call
+from .watcher import ExtensionWatcher
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -39,6 +40,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: PbxConfigEntry) -> bool:
     def on_call(kind: str, call: dict[str, Any]) -> None:
         hass.bus.async_fire(EVENT_CALL, {"type": kind, **call})
         hass.async_create_task(async_notify_call(hass, entry, kind, call))
+
+    watcher = ExtensionWatcher(hass, entry)
+    entry.async_on_unload(
+        coordinator.async_add_listener(lambda: watcher.update(coordinator.data))
+    )
 
     tracker = CallTracker(on_call)
     entry.async_create_background_task(

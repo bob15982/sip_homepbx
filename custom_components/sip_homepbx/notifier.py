@@ -107,3 +107,39 @@ async def _call(hass: HomeAssistant, service: str, payload: dict[str, Any]) -> N
         await hass.services.async_call("notify", service, payload, blocking=False)
     except HomeAssistantError as err:
         _LOGGER.warning("Meldung über notify.%s fehlgeschlagen: %s", service, err)
+
+
+async def async_notify_text(
+    hass: HomeAssistant,
+    entry: ConfigEntry,
+    title: str,
+    message: str,
+    tag: str,
+    clear: bool = False,
+) -> None:
+    """Schicke eine allgemeine Meldung (zum Beispiel "Nebenstelle abgemeldet")."""
+    for service in notify_services(entry):
+        mobile = service.startswith("mobile_app_")
+        if clear:
+            if mobile:
+                await _call(
+                    hass,
+                    service,
+                    {"message": "clear_notification", "data": {"tag": tag}},
+                )
+            continue
+        payload: dict[str, Any] = {"title": title, "message": message}
+        if mobile:
+            payload["data"] = {"tag": tag, "channel": "Telefonanlage"}
+        await _call(hass, service, payload)
+    entities = entry.options.get(CONF_NOTIFY_ENTITIES) or []
+    if entities and not clear:
+        try:
+            await hass.services.async_call(
+                "notify",
+                "send_message",
+                {"entity_id": entities, "title": title, "message": message},
+                blocking=False,
+            )
+        except HomeAssistantError as err:
+            _LOGGER.warning("Meldung an %s fehlgeschlagen: %s", entities, err)

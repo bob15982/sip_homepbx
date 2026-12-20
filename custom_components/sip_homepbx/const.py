@@ -24,3 +24,7 @@ CONF_TTS_ENTITY = "tts_entity"
 EVENT_CALL = f"{DOMAIN}_call"
 TRUNK_CONTEXT_PREFIX = "from-trunk-"
 NOTIFY_TAG = "sip_homepbx_call"
+
+CONF_NOTIFY_OFFLINE = "notify_offline"
+OFFLINE_AFTER_SECONDS = 120
+EVENT_EXTENSION = f"{DOMAIN}_extension"

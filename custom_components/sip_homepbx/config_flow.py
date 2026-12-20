@@ -32,6 +32,7 @@ from homeassistant.helpers.selector import (
 from .api import AriAuthError, AriClient, AriConnectionError
 from .const import (
     CONF_NOTIFY_ENTITIES,
+    CONF_NOTIFY_OFFLINE,
     CONF_NOTIFY_SERVICE,
     CONF_NOTIFY_SERVICES,
     CONF_SPEAKERS,
@@ -86,6 +87,10 @@ class SipHomePbxOptionsFlow(OptionsFlowWithReload):
                         CONF_NOTIFY_ENTITIES,
                         description={"suggested_value": options.get(CONF_NOTIFY_ENTITIES)},
                     ): EntitySelector(EntitySelectorConfig(domain="notify", multiple=True)),
+                    vol.Optional(
+                        CONF_NOTIFY_OFFLINE,
+                        default=options.get(CONF_NOTIFY_OFFLINE, True),
+                    ): bool,
                     vol.Optional(
                         CONF_SPEAKERS,
                         description={"suggested_value": options.get(CONF_SPEAKERS)},
