@@ -1,0 +1,43 @@
+# SIP HomePBX – Roadmap und Entscheidungen
+
+Stand: 20.12.2026. Alles hier wurde Schritt für Schritt abgestimmt.
+
+## Grundentscheidungen
+
+- **Architektur:** Alles in einem, Zielgruppe Einsteiger. Drei Teile:
+  1. HA-Integration (dieses Repo, `custom_components/sip_homepbx`)
+  2. Asterisk-App für HAOS/Supervised (eigenes Repo, wird von der Integration eingerichtet)
+  3. Telefon-Karte fürs Dashboard (eigenes Frontend-Repo)
+- **Einschränkung:** Auf Container/Core kann die Integration die Asterisk-App nicht selbst einrichten. Dort bringt der Nutzer eine eigene Anlage mit.
+- **Anschlussarten:** generischer SIP-Trunk, Fritz!Box als Trunk, Anbieter-Vorlagen, rein interne Telefonie.
+- **Fernzugriff:** WireGuard/VPN, SIP über TLS oder nur Heimnetz (Nutzer wählt).
+- **Klingeln am Handy:** Companion-Benachrichtigung plus Push-Dienst der SIP-App.
+- **Handy-Setup:** QR-Code pro Person und Zugangsdaten zum Abtippen.
+- **Nebenstellen:** automatisch pro HA-Person und frei anlegbar.
+- **Entitäten:** Status je Nebenstelle, Anschluss verbunden, aktueller Anruf, Anruf-Ereignisse.
+- **Aktionen:** Anrufen/Auflegen, Ansage abspielen (TTS), Nicht stören je Person, Rufumleitung.
+- **Zusatzfunktionen:** Anrufbeantworter, Telefonbuch/Anrufername, Türklingel-Anruf (mit Tür öffnen per Ziffer), Sperrliste, Durchsage, fertige Blueprints, Anrufliste.
+- **Später/vorerst nicht:** Assist am Telefon.
+- **Sicherheit:** Teure Ziele (Ausland, Mehrwert) standardmäßig gesperrt, automatisch erzeugte starke Passwörter. Notrufnummern stellt der Nutzer in den Wahlregeln selbst ein. Wird SIP über TLS aus dem Internet freigeschaltet, ist die automatische Sperre bei Fehlversuchen zwingend aktiv (Vorschlag, noch zu bestätigen).
+- **Sprachen:** Deutsch und Englisch.
+- **Dashboard:** eigene Telefon-Karte (aufwendigster Teil, deshalb zuletzt).
+- **Name:** SIP HomePBX, interner Name `sip_homepbx`.
+
+## Meilensteine
+
+1. **Grundgerüst** (erledigt): Config Flow, Verbindung zur Anlage, Sensor "Verbunden".
+2. Asterisk-App (eigenes Repo) mit automatischer Einrichtung durch die Integration.
+3. Nebenstellen pro Person, Status-Entitäten, Anruf-Ereignisse.
+4. Anschlüsse: generischer Trunk, Fritz!Box, Anbieter-Vorlagen.
+5. Handy-Setup: QR-Code, Companion-Benachrichtigung, Push.
+6. Aktionen und Zusatzfunktionen (Anrufbeantworter, Telefonbuch, Türklingel, Sperrliste, Durchsage, Anrufliste, Blueprints).
+7. Sicherheit und Fernzugriff (Wahlregeln, Sperre bei Fehlversuchen, TLS/WireGuard-Anleitung).
+8. Telefon-Karte fürs Dashboard.
+
+## Offene Punkte
+
+- ~~GitHub-Name eintragen~~ (erledigt: bob15982)
+- Lizenz wählen und `LICENSE` anlegen (Marketplace/HACS empfiehlt eine).
+- Marketplace: Hängt am Release eine ZIP, muss `hacs.json` oben in der ZIP liegen. Sonst einfach keine ZIP anhängen.
+- Es gibt ähnliche Projekte (z. B. SIP-HASS von TECH7Fox, ha-sip). Unsere Abgrenzung: Alles-in-einem, Fritz!Box und Anbieter-Vorlagen, QR-Setup, sichere Voreinstellungen.
+- Aussagen zu Linphone-Provisionierung und Push-Diensten vor dem Bau von Meilenstein 5 prüfen.
