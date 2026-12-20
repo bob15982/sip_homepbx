@@ -1,0 +1,39 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Mit der Telefonanlage verbinden",
+        "description": "Adresse und Zugangsdaten der Asterisk-Schnittstelle (ARI) deiner Telefonanlage.",
+        "data": {
+          "host": "Adresse",
+          "port": "Port",
+          "username": "Benutzername",
+          "password": "Passwort"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Anmeldung erneuern",
+        "description": "Die Telefonanlage hat die Anmeldung abgelehnt. Bitte gib das aktuelle Passwort ein.",
+        "data": {
+          "password": "Passwort"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Die Telefonanlage ist nicht erreichbar.",
+      "invalid_auth": "Benutzername oder Passwort sind falsch.",
+      "unknown": "Unerwarteter Fehler."
+    },
+    "abort": {
+      "already_configured": "Diese Telefonanlage ist bereits eingerichtet.",
+      "reauth_successful": "Die Anmeldung wurde erneuert."
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "connected": {
+        "name": "Verbunden"
+      }
+    }
+  }
+}
