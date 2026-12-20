@@ -59,3 +59,7 @@ Stand: 20.12.2026. Alles hier wurde Schritt für Schritt abgestimmt.
 ## Stand 0.5.2 – Meldung bei abgemeldeter Nebenstelle
 - Ist eine Nebenstelle länger als 2 Minuten offline, gibt es einmal die Meldung "Telefon nicht erreichbar" an die gewählten Ziele (ohne Lautsprecher). Kommt sie zurück, wird die Meldung auf Handys entfernt.
 - Ereignis `sip_homepbx_extension` (`type` = offline oder online, `extension`). Abschaltbar in den Einstellungen.
+
+## 0.5.3
+- Alte, leere Geräte lassen sich in der Oberfläche löschen (z. B. früherer "Nebenstelle trunk-dg").
+- Rufumleitung mit frei wählbarer Wartezeit liegt in der App (0.5.0): `forward_number`, `forward_after`.

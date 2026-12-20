@@ -12,7 +12,7 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .api import AriClient
 from .calls import CallTracker
-from .const import EVENT_CALL, EVENTS_APP, PLATFORMS
+from .const import DOMAIN, EVENT_CALL, EVENTS_APP, PLATFORMS
 from .coordinator import PbxCoordinator
 from .notifier import async_notify_call
 from .watcher import ExtensionWatcher
@@ -52,4 +52,20 @@ async def async_setup_entry(hass: HomeAssistant, entry: PbxConfigEntry) -> bool:
         client.async_listen_events(EVENTS_APP, tracker.handle),
         "sip_homepbx_events",
     )
+    return True
+
+
+async def async_remove_config_entry_device(
+    hass: HomeAssistant, entry: PbxConfigEntry, device_entry: Any
+) -> bool:
+    """Alte Geräte (z. B. früherer Anschluss als Nebenstelle) dürfen entfernt werden."""
+    data = entry.runtime_data.data if entry.runtime_data else None
+    active = set(data["extensions"]) if data else set()
+    for domain, ident in device_entry.identifiers:
+        if domain != DOMAIN:
+            continue
+        if ident == entry.entry_id or ident.startswith(f"{entry.entry_id}_trunk_"):
+            return False
+        if ident.removeprefix(f"{entry.entry_id}_") in active:
+            return False
     return True
