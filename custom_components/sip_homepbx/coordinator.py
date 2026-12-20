@@ -11,9 +11,11 @@ from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 
+from .forward import ForwardSettings
 from .api import AriAuthError, AriClient, AriConnectionError
 from .const import (
     DOMAIN,
+    FORWARD_VARIABLE,
     SCAN_INTERVAL_SECONDS,
     STATE_IDLE,
     STATE_IN_CALL,
@@ -38,6 +40,7 @@ class PbxCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             update_interval=timedelta(seconds=SCAN_INTERVAL_SECONDS),
         )
         self.client = client
+        self.forward = ForwardSettings(hass, entry.entry_id)
 
     async def _async_update_data(self) -> dict[str, Any]:
         try:
@@ -57,6 +60,7 @@ class PbxCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             raise ConfigEntryAuthFailed from err
         except AriConnectionError:
             return {"connected": False, "version": version, "extensions": {}, "trunks": {}, "calls": 0}
+        await self.async_sync_forward()
         extensions: dict[str, str] = {}
         trunks: dict[str, bool] = {}
         for endpoint in endpoints:
@@ -79,3 +83,14 @@ class PbxCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             "trunks": trunks,
             "calls": len(channels),
         }
+
+    async def async_sync_forward(self) -> None:
+        """Bringe die Rufumleitung der Anlage auf den Stand in Home Assistant."""
+        wanted = self.forward.wire_value()
+        try:
+            if await self.client.async_get_global(FORWARD_VARIABLE) != wanted:
+                await self.client.async_set_global(FORWARD_VARIABLE, wanted)
+        except AriAuthError:
+            raise
+        except AriConnectionError as err:
+            _LOGGER.debug("Rufumleitung konnte nicht gemeldet werden: %s", err)

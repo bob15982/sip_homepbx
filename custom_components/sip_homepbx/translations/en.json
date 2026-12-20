@@ -57,6 +57,21 @@
           "in_call": "In call"
         }
       }
+    },
+    "switch": {
+      "forward": {
+        "name": "Call forwarding"
+      }
+    },
+    "text": {
+      "forward_number": {
+        "name": "Call forwarding target number"
+      }
+    },
+    "number": {
+      "forward_after": {
+        "name": "Call forwarding wait time"
+      }
     }
   },
   "options": {
@@ -79,6 +94,11 @@
           "notify_offline": "You get a notice when calls no longer reach that extension."
         }
       }
+    }
+  },
+  "exceptions": {
+    "forward_number_missing": {
+      "message": "Please enter a target number first."
     }
   }
 }

@@ -7,7 +7,13 @@ DOMAIN = "sip_homepbx"
 DEFAULT_PORT = 8088
 SCAN_INTERVAL_SECONDS = 30
 
-PLATFORMS: list[Platform] = [Platform.BINARY_SENSOR, Platform.SENSOR]
+PLATFORMS: list[Platform] = [
+    Platform.BINARY_SENSOR,
+    Platform.NUMBER,
+    Platform.SENSOR,
+    Platform.SWITCH,
+    Platform.TEXT,
+]
 
 STATE_OFFLINE = "offline"
 STATE_IDLE = "idle"
@@ -28,3 +34,8 @@ NOTIFY_TAG = "sip_homepbx_call"
 CONF_NOTIFY_OFFLINE = "notify_offline"
 OFFLINE_AFTER_SECONDS = 120
 EVENT_EXTENSION = f"{DOMAIN}_extension"
+
+FORWARD_VARIABLE = "HOMEPBX_FWD"
+FORWARD_DEFAULT_SECONDS = 20
+FORWARD_MIN_SECONDS = 1
+FORWARD_MAX_SECONDS = 300

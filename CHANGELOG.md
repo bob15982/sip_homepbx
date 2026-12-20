@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.6.0
+- Neu: Rufumleitung per Schalter. Dazu gibt es einen Schalter, ein Feld für die Zielnummer und ein Feld für die Wartezeit in Sekunden (1 bis 300).
+- Nummer und Wartezeit bleiben erhalten, auch wenn der Schalter ausgeschaltet wird.
+- Braucht die App SIP HomePBX ab Version 0.6.0.
+
 ## 0.5.4
 - Hilfetexte in den Optionen (Deutsch und Englisch).
 

@@ -1,0 +1,48 @@
+"""Schalter: Rufumleitung an oder aus."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from homeassistant.components.switch import SwitchEntity
+from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import ServiceValidationError
+from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
+
+from . import PbxConfigEntry
+from .const import DOMAIN
+from .forward import ForwardEntity
+
+
+async def async_setup_entry(
+    hass: HomeAssistant,
+    entry: PbxConfigEntry,
+    async_add_entities: AddConfigEntryEntitiesCallback,
+) -> None:
+    async_add_entities([ForwardSwitch(entry.runtime_data, entry.entry_id)])
+
+
+class ForwardSwitch(ForwardEntity, SwitchEntity):
+    """Rufumleitung an/aus. Zielnummer und Wartezeit bleiben beim Ausschalten erhalten."""
+
+    _attr_translation_key = "forward"
+    _attr_icon = "mdi:phone-forward"
+
+    def __init__(self, coordinator, entry_id: str) -> None:
+        super().__init__(coordinator, entry_id, "enabled")
+
+    @property
+    def is_on(self) -> bool:
+        return self.coordinator.forward.enabled
+
+    async def async_turn_on(self, **kwargs: Any) -> None:
+        if not self.coordinator.forward.number:
+            raise ServiceValidationError(
+                translation_domain=DOMAIN, translation_key="forward_number_missing"
+            )
+        self.coordinator.forward.enabled = True
+        await self._changed()
+
+    async def async_turn_off(self, **kwargs: Any) -> None:
+        self.coordinator.forward.enabled = False
+        await self._changed()

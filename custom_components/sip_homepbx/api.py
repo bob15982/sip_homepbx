@@ -57,6 +57,44 @@ class AriClient:
         except (aiohttp.ClientError, TimeoutError) as err:
             raise AriConnectionError(str(err)) from err
 
+    async def async_get_global(self, name: str) -> str | None:
+        """Lies eine globale Variable der Anlage (None, wenn nicht gesetzt)."""
+        try:
+            async with self._session.get(
+                f"{self._base}/asterisk/variable",
+                params={"variable": name},
+                auth=self._auth,
+                timeout=aiohttp.ClientTimeout(total=10),
+            ) as response:
+                if response.status in (401, 403):
+                    raise AriAuthError
+                if response.status != 200:
+                    return None
+                data = await response.json()
+                return data.get("value")
+        except AriError:
+            raise
+        except (aiohttp.ClientError, TimeoutError) as err:
+            raise AriConnectionError(str(err)) from err
+
+    async def async_set_global(self, name: str, value: str) -> None:
+        """Setze eine globale Variable der Anlage."""
+        try:
+            async with self._session.post(
+                f"{self._base}/asterisk/variable",
+                params={"variable": name, "value": value},
+                auth=self._auth,
+                timeout=aiohttp.ClientTimeout(total=10),
+            ) as response:
+                if response.status in (401, 403):
+                    raise AriAuthError
+                if response.status >= 300:
+                    raise AriConnectionError(f"HTTP {response.status}")
+        except AriError:
+            raise
+        except (aiohttp.ClientError, TimeoutError) as err:
+            raise AriConnectionError(str(err)) from err
+
     async def async_get_info(self) -> dict[str, Any]:
         """Hole die Systeminfos der Anlage (dient auch als Verbindungstest)."""
         return await self._get("/asterisk/info")

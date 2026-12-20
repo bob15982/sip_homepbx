@@ -57,6 +57,21 @@
           "in_call": "Im Gespräch"
         }
       }
+    },
+    "switch": {
+      "forward": {
+        "name": "Rufumleitung"
+      }
+    },
+    "text": {
+      "forward_number": {
+        "name": "Rufumleitung Zielnummer"
+      }
+    },
+    "number": {
+      "forward_after": {
+        "name": "Rufumleitung Wartezeit"
+      }
     }
   },
   "options": {
@@ -79,6 +94,11 @@
           "notify_offline": "Du bekommst eine Meldung, wenn Anrufe dort nicht mehr ankommen."
         }
       }
+    }
+  },
+  "exceptions": {
+    "forward_number_missing": {
+      "message": "Bitte zuerst eine Zielnummer eintragen."
     }
   }
 }
