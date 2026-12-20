@@ -45,3 +45,9 @@ Stand: 20.12.2026. Alles hier wurde Schritt für Schritt abgestimmt.
 - Meilenstein 3 (Stand 0.2.0): Nebenstellen per App-Option, Status-Entitäten je Nebenstelle (angemeldet, Status), aktive Gespräche. Offen: Anruf-Ereignisse, Aktionen (Anrufen/Auflegen), automatische Anlage der Nebenstellen durch die Integration.
 
 - Meilenstein 4 (Stand 0.4.0): Anschlüsse zum Amt (Fritz!Box und generisch), Wählregeln, Entität "Anschluss verbunden". Offen: Anbieter-Vorlagen, TLS, Anschluss-Status per Registrierung statt Erreichbarkeit.
+
+## Stand 0.5.0 – Anruf-Meldungen
+- Die Integration hört per ARI-Websocket auf die Ereignisse der Anlage und erkennt eingehende Anrufe (Kanal `PJSIP/trunk-*` im Kontext `from-trunk-*`).
+- Ereignis `sip_homepbx_call` mit `type` = incoming, answered, ended oder missed sowie `number`, `name`, `trunk`, `called`.
+- Einstellung "Meldung bei Anrufen": ein Benachrichtigungsdienst (zum Beispiel `mobile_app_…`) bekommt "Eingehender Anruf", beim Annehmen wird die Meldung entfernt, sonst folgt "Verpasster Anruf".
+- Noch nicht gegen eine echte Anlage getestet (die Auswertung der Ereignisse ist mit Beispieldaten geprüft).

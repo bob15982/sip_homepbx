@@ -8,18 +8,27 @@ from typing import Any
 
 import voluptuous as vol
 
-from homeassistant.config_entries import ConfigFlow, ConfigFlowResult
+from homeassistant.config_entries import (
+    ConfigEntry,
+    ConfigFlow,
+    ConfigFlowResult,
+    OptionsFlowWithReload,
+)
+from homeassistant.core import callback
 from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_PORT, CONF_USERNAME
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.service_info.hassio import HassioServiceInfo
 from homeassistant.helpers.selector import (
+    SelectSelector,
+    SelectSelectorConfig,
+    SelectSelectorMode,
     TextSelector,
     TextSelectorConfig,
     TextSelectorType,
 )
 
 from .api import AriAuthError, AriClient, AriConnectionError
-from .const import DEFAULT_PORT, DOMAIN
+from .const import CONF_NOTIFY_SERVICE, DEFAULT_PORT, DOMAIN
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -29,11 +38,49 @@ APP_HOSTS = {"127.0.0.1", "localhost"}
 PASSWORD_SELECTOR = TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD))
 
 
+class SipHomePbxOptionsFlow(OptionsFlowWithReload):
+    """Einstellungen: Meldung bei eingehenden Anrufen."""
+
+    async def async_step_init(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        if user_input is not None:
+            return self.async_create_entry(data=user_input)
+        services = sorted(
+            name
+            for name in self.hass.services.async_services_for_domain("notify")
+            if name != "send_message"
+        )
+        selector = SelectSelector(
+            SelectSelectorConfig(
+                options=services, custom_value=True, mode=SelectSelectorMode.DROPDOWN
+            )
+        )
+        current = self.config_entry.options.get(CONF_NOTIFY_SERVICE)
+        return self.async_show_form(
+            step_id="init",
+            data_schema=vol.Schema(
+                {
+                    vol.Optional(
+                        CONF_NOTIFY_SERVICE,
+                        description={"suggested_value": current},
+                    ): selector
+                }
+            ),
+        )
+
+
 class SipHomePbxConfigFlow(ConfigFlow, domain=DOMAIN):
     """Config Flow für SIP HomePBX."""
 
     VERSION = 1
     _discovered: dict[str, Any]
+
+    @staticmethod
+    @callback
+    def async_get_options_flow(config_entry: ConfigEntry) -> SipHomePbxOptionsFlow:
+        """Liefere die Einstellungen der Integration."""
+        return SipHomePbxOptionsFlow()
 
     async def _async_test(
         self, host: str, port: int, username: str, password: str

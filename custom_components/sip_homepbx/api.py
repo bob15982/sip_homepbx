@@ -2,9 +2,15 @@
 
 from __future__ import annotations
 
+import asyncio
+from collections.abc import Callable
+import json
+import logging
 from typing import Any
 
 import aiohttp
+
+_LOGGER = logging.getLogger(__name__)
 
 
 class AriError(Exception):
@@ -63,3 +69,33 @@ class AriClient:
     async def async_get_channels(self) -> list[dict[str, Any]]:
         """Hole alle aktuell aktiven Gesprächskanäle."""
         return await self._get("/channels")
+
+    async def async_listen_events(
+        self, app: str, handler: Callable[[dict[str, Any]], None]
+    ) -> None:
+        """Höre dauerhaft auf die Ereignisse der Anlage (Websocket, mit Wiederverbindung)."""
+        while True:
+            try:
+                async with self._session.ws_connect(
+                    f"{self._base}/events",
+                    params={"app": app, "subscribeAll": "true"},
+                    auth=self._auth,
+                    heartbeat=30,
+                ) as ws:
+                    _LOGGER.debug("Ereignisverbindung zur Anlage steht")
+                    async for msg in ws:
+                        if msg.type == aiohttp.WSMsgType.TEXT:
+                            try:
+                                handler(json.loads(msg.data))
+                            except Exception:  # noqa: BLE001
+                                _LOGGER.exception("Fehler bei der Verarbeitung eines Ereignisses")
+                        elif msg.type in (
+                            aiohttp.WSMsgType.CLOSED,
+                            aiohttp.WSMsgType.ERROR,
+                        ):
+                            break
+            except asyncio.CancelledError:
+                raise
+            except (aiohttp.ClientError, TimeoutError) as err:
+                _LOGGER.debug("Ereignisverbindung unterbrochen: %s", err)
+            await asyncio.sleep(10)

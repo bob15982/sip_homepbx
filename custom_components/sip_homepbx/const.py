@@ -14,3 +14,9 @@ STATE_IDLE = "idle"
 STATE_IN_CALL = "in_call"
 
 TRUNK_PREFIX = "trunk-"
+
+EVENTS_APP = "homepbx"
+CONF_NOTIFY_SERVICE = "notify_service"
+EVENT_CALL = f"{DOMAIN}_call"
+TRUNK_CONTEXT_PREFIX = "from-trunk-"
+NOTIFY_TAG = "sip_homepbx_call"
