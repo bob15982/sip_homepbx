@@ -26,7 +26,7 @@ Stand: 20.12.2026. Alles hier wurde Schritt für Schritt abgestimmt.
 ## Meilensteine
 
 1. **Grundgerüst** (erledigt): Config Flow, Verbindung zur Anlage, Sensor "Verbunden".
-2. Asterisk-App (eigenes Repo) mit automatischer Einrichtung durch die Integration.
+2. Asterisk-App (Repo `sip_homepbx_app`): Grundgerüst erledigt (v0.1.0, ARI mit starkem Passwort). Offen: automatische Einrichtung und Erkennung durch die Integration, Test auf echtem HAOS.
 3. Nebenstellen pro Person, Status-Entitäten, Anruf-Ereignisse.
 4. Anschlüsse: generischer Trunk, Fritz!Box, Anbieter-Vorlagen.
 5. Handy-Setup: QR-Code, Companion-Benachrichtigung, Push.
