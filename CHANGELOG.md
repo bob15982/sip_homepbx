@@ -1,5 +1,8 @@
 # Änderungen
 
+## 0.13.0
+- Neu: Dienst „SIP HomePBX: Nebenstelle anlegen" (sip_homepbx.add_extension) mit Nummer, Bezeichnung und Passwort. Er legt die Nebenstelle in der App an und startet sie neu. Er wird vom Pop-up-Wizard im Telefon-Dashboard benutzt.
+
 ## 0.12.0
 - Neu: Das SIP-Protokoll (Fehlersuche) lässt sich im Menü unter Konfigurieren ein- und ausschalten. Die App startet danach kurz neu. Damit ist die ganze Einrichtung in der Integration möglich; die App muss nur noch für das Protokoll-Lesen geöffnet werden.
 

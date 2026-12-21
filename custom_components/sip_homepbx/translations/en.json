@@ -211,6 +211,24 @@
     },
     "dial_pin_short": {
       "message": "The PIN needs at least 4 digits."
+    },
+    "invalid_extension": {
+      "message": "The number must be 2 to 6 digits."
+    },
+    "password_short": {
+      "message": "The password needs at least 8 characters."
+    },
+    "app_missing": {
+      "message": "The SIP HomePBX app is not installed."
+    },
+    "app_unreachable": {
+      "message": "The app is not reachable right now."
+    },
+    "no_supervisor": {
+      "message": "This needs Home Assistant OS or Supervised."
+    },
+    "save_failed": {
+      "message": "The app could not be configured."
     }
   },
   "selector": {
@@ -224,6 +242,26 @@
         "vodafone": "Vodafone",
         "fritzbox": "FRITZ!Box",
         "generic": "Other provider"
+      }
+    }
+  },
+  "services": {
+    "add_extension": {
+      "name": "Add extension",
+      "description": "Creates an extension in the app and restarts it.",
+      "fields": {
+        "number": {
+          "name": "Number",
+          "description": "Internal number, 2 to 6 digits."
+        },
+        "label": {
+          "name": "Label",
+          "description": "Display name."
+        },
+        "password": {
+          "name": "Password",
+          "description": "At least 8 characters. Empty: the app creates one."
+        }
       }
     }
   }

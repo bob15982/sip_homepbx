@@ -3,14 +3,18 @@
 from __future__ import annotations
 
 import logging
+import re
 from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_PORT, CONF_USERNAME
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, ServiceCall
+from homeassistant.exceptions import ServiceValidationError
+from homeassistant.helpers.typing import ConfigType
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .api import AriClient
+from .app_setup import AppSetupError, async_save_extension
 from .calls import CallTracker
 from .const import DOMAIN, EVENT_CALL, EVENTS_APP, PLATFORMS
 from .coordinator import PbxCoordinator
@@ -20,6 +24,37 @@ from .watcher import ExtensionWatcher
 _LOGGER = logging.getLogger(__name__)
 
 type PbxConfigEntry = ConfigEntry[PbxCoordinator]
+
+
+SERVICE_ADD_EXTENSION = "add_extension"
+
+
+async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
+    """Registriere den Dienst zum Anlegen einer Nebenstelle (für den Dashboard-Wizard)."""
+
+    async def add_extension(call: ServiceCall) -> None:
+        number = str(call.data.get("number", "")).strip()
+        label = str(call.data.get("label", "")).strip()
+        password = str(call.data.get("password", ""))
+        if not re.fullmatch(r"[0-9]{2,6}", number):
+            raise ServiceValidationError(
+                translation_domain=DOMAIN, translation_key="invalid_extension"
+            )
+        if password and len(password) < 8:
+            raise ServiceValidationError(
+                translation_domain=DOMAIN, translation_key="password_short"
+            )
+        try:
+            await async_save_extension(
+                hass, {"name": number, "label": label, "password": password}
+            )
+        except AppSetupError as err:
+            raise ServiceValidationError(
+                translation_domain=DOMAIN, translation_key=str(err)
+            ) from err
+
+    hass.services.async_register(DOMAIN, SERVICE_ADD_EXTENSION, add_extension)
+    return True
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: PbxConfigEntry) -> bool:

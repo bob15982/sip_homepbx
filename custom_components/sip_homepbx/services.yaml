@@ -1,0 +1,15 @@
+add_extension:
+  fields:
+    number:
+      required: true
+      example: "20"
+      selector:
+        text:
+    label:
+      example: DECT
+      selector:
+        text:
+    password:
+      selector:
+        text:
+          type: password
