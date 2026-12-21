@@ -100,3 +100,57 @@ async def async_remove_trunk(hass: HomeAssistant, name: str) -> None:
     except Exception as err:  # noqa: BLE001
         _LOGGER.warning("Anschluss konnte nicht entfernt werden: %s", err)
         raise AppSetupError("save_failed") from err
+
+
+async def async_get_extensions(hass: HomeAssistant) -> list[dict[str, Any]]:
+    """Lies die Nebenstellen der App (ohne Passwörter)."""
+    manager = await _manager(hass)
+    try:
+        info = await manager.async_get_addon_info()
+    except Exception as err:  # noqa: BLE001
+        raise AppSetupError("app_unreachable") from err
+    exts = (info.options or {}).get("extensions") or []
+    return [{k: v for k, v in e.items() if k != "password"} for e in exts]
+
+
+async def async_save_extension(hass: HomeAssistant, ext: dict[str, Any]) -> None:
+    """Lege eine Nebenstelle an oder ändere sie, dann die App neu starten.
+
+    Bleibt das Passwort leer, bleibt das bisherige erhalten. Gibt es keines,
+    erzeugt die App eines.
+    """
+    manager = await _manager(hass)
+    try:
+        info = await manager.async_get_addon_info()
+        options = dict(info.options or {})
+        exts = [dict(e) for e in options.get("extensions") or []]
+        old = next((e for e in exts if e.get("name") == ext["name"]), None)
+        new = {k: v for k, v in ext.items() if v not in (None, "")}
+        if "password" not in new and old is not None and old.get("password"):
+            new["password"] = old["password"]
+        if old is None:
+            exts.append(new)
+        else:
+            exts[exts.index(old)] = new
+        options["extensions"] = exts
+        await manager.async_set_addon_options(options)
+        await manager.async_restart_addon()
+    except Exception as err:  # noqa: BLE001
+        _LOGGER.warning("Nebenstelle konnte nicht gespeichert werden: %s", err)
+        raise AppSetupError("save_failed") from err
+
+
+async def async_remove_extension(hass: HomeAssistant, name: str) -> None:
+    """Entferne eine Nebenstelle aus der App und starte sie neu."""
+    manager = await _manager(hass)
+    try:
+        info = await manager.async_get_addon_info()
+        options = dict(info.options or {})
+        options["extensions"] = [
+            e for e in options.get("extensions") or [] if e.get("name") != name
+        ]
+        await manager.async_set_addon_options(options)
+        await manager.async_restart_addon()
+    except Exception as err:  # noqa: BLE001
+        _LOGGER.warning("Nebenstelle konnte nicht entfernt werden: %s", err)
+        raise AppSetupError("save_failed") from err

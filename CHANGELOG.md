@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.11.0
+- Neu: Nebenstellen lassen sich jetzt ebenfalls in der Integration einrichten. Im Menü unter Konfigurieren gibt es „Nebenstelle einrichten oder ändern" und „Nebenstelle entfernen". Nummer, Bezeichnung und Passwort werden in der App gespeichert, die App startet danach kurz neu.
+- Lässt du das Passwort leer, bleibt das bisherige erhalten; gibt es keines, erzeugt die App eines.
+
 ## 0.10.1
 - Behoben: Die Integration ließ sich nicht entladen. Dadurch scheiterte das automatische Neuladen nach dem Speichern von Einstellungen (Meldung „cannot be unloaded"), und der Optionen-Dialog ließ sich nicht öffnen. Jetzt wird die Integration sauber entladen und neu geladen.
 

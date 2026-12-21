@@ -100,7 +100,9 @@
         "menu_options": {
           "notify": "Meldungen bei Anrufen",
           "trunk_provider": "Anschluss einrichten oder ändern",
-          "trunk_remove": "Anschluss entfernen"
+          "trunk_remove": "Anschluss entfernen",
+          "ext_data": "Nebenstelle einrichten oder ändern",
+          "ext_remove": "Nebenstelle entfernen"
         }
       },
       "notify": {
@@ -148,6 +150,26 @@
         "data": {
           "name": "Anschluss"
         }
+      },
+      "ext_data": {
+        "title": "Nebenstelle",
+        "description": "Eine Nebenstelle je Telefon oder Person. Eine vorhandene Nummer wird geändert. Lässt du das Passwort leer, bleibt das bisherige erhalten; gibt es keines, erzeugt die App eines. Die App startet danach kurz neu.",
+        "data": {
+          "name": "Nummer",
+          "label": "Bezeichnung",
+          "password": "Passwort"
+        },
+        "data_description": {
+          "name": "Interne Rufnummer, 2 bis 6 Ziffern, zum Beispiel 10.",
+          "label": "Anzeigename, zum Beispiel Wohnzimmer."
+        }
+      },
+      "ext_remove": {
+        "title": "Nebenstelle entfernen",
+        "description": "Die Nebenstelle wird aus der App gelöscht und die App neu gestartet.",
+        "data": {
+          "name": "Nebenstelle"
+        }
       }
     },
     "error": {
@@ -157,14 +179,16 @@
       "save_failed": "Die App ließ sich nicht einstellen. Bitte in der App unter Konfiguration eintragen.",
       "no_supervisor": "Das geht nur mit Home Assistant OS oder Supervised. Bitte in der App eintragen.",
       "app_missing": "Die App SIP HomePBX ist nicht installiert.",
-      "app_unreachable": "Die App ist gerade nicht erreichbar."
+      "app_unreachable": "Die App ist gerade nicht erreichbar.",
+      "invalid_ext": "Nur Ziffern, 2 bis 6 Stellen."
     },
     "abort": {
       "no_trunks": "Es ist kein Anschluss eingerichtet.",
       "no_supervisor": "Das geht nur mit Home Assistant OS oder Supervised. Bitte in der App eintragen.",
       "app_missing": "Die App SIP HomePBX ist nicht installiert.",
       "app_unreachable": "Die App ist gerade nicht erreichbar.",
-      "save_failed": "Die App ließ sich nicht einstellen. Bitte in der App unter Konfiguration eintragen."
+      "save_failed": "Die App ließ sich nicht einstellen. Bitte in der App unter Konfiguration eintragen.",
+      "no_extensions": "Es ist keine Nebenstelle eingerichtet."
     }
   },
   "exceptions": {

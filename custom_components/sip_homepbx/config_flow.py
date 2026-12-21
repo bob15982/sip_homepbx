@@ -32,8 +32,11 @@ from homeassistant.helpers.selector import (
 
 from .app_setup import (
     AppSetupError,
+    async_get_extensions,
     async_get_trunks,
+    async_remove_extension,
     async_remove_trunk,
+    async_save_extension,
     async_save_trunk,
 )
 from .api import AriAuthError, AriClient, AriConnectionError
@@ -69,7 +72,7 @@ class SipHomePbxOptionsFlow(OptionsFlowWithReload):
         """Menü: Meldungen, Anschluss einrichten, Anschluss entfernen."""
         return self.async_show_menu(
             step_id="init",
-            menu_options=["notify", "trunk_provider", "trunk_remove"],
+            menu_options=["notify", "ext_data", "ext_remove", "trunk_provider", "trunk_remove"],
         )
 
     async def async_step_trunk_provider(
@@ -159,6 +162,68 @@ class SipHomePbxOptionsFlow(OptionsFlowWithReload):
             return self.async_create_entry(data=dict(self.config_entry.options))
         return self.async_show_form(
             step_id="trunk_remove",
+            data_schema=vol.Schema(
+                {
+                    vol.Required("name"): SelectSelector(
+                        SelectSelectorConfig(options=names, mode=SelectSelectorMode.DROPDOWN)
+                    )
+                }
+            ),
+        )
+
+    async def async_step_ext_data(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Nebenstelle anlegen oder ändern."""
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            name = user_input["name"].strip()
+            if not re.fullmatch(r"[0-9]{2,6}", name):
+                errors["name"] = "invalid_ext"
+            else:
+                try:
+                    await async_save_extension(
+                        self.hass,
+                        {
+                            "name": name,
+                            "label": (user_input.get("label") or "").strip(),
+                            "password": user_input.get("password") or "",
+                        },
+                    )
+                except AppSetupError as err:
+                    errors["base"] = str(err)
+                else:
+                    return self.async_create_entry(data=dict(self.config_entry.options))
+        return self.async_show_form(
+            step_id="ext_data",
+            data_schema=vol.Schema(
+                {
+                    vol.Required("name"): str,
+                    vol.Optional("label"): str,
+                    vol.Optional("password"): PASSWORD_SELECTOR,
+                }
+            ),
+            errors=errors,
+        )
+
+    async def async_step_ext_remove(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Nebenstelle entfernen."""
+        try:
+            names = [e["name"] for e in await async_get_extensions(self.hass)]
+        except AppSetupError as err:
+            return self.async_abort(reason=str(err))
+        if not names:
+            return self.async_abort(reason="no_extensions")
+        if user_input is not None:
+            try:
+                await async_remove_extension(self.hass, user_input["name"])
+            except AppSetupError as err:
+                return self.async_abort(reason=str(err))
+            return self.async_create_entry(data=dict(self.config_entry.options))
+        return self.async_show_form(
+            step_id="ext_remove",
             data_schema=vol.Schema(
                 {
                     vol.Required("name"): SelectSelector(

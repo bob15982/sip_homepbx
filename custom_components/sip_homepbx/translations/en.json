@@ -100,7 +100,9 @@
         "menu_options": {
           "notify": "Call notifications",
           "trunk_provider": "Set up or change a line",
-          "trunk_remove": "Remove a line"
+          "trunk_remove": "Remove a line",
+          "ext_data": "Set up or change an extension",
+          "ext_remove": "Remove an extension"
         }
       },
       "notify": {
@@ -148,6 +150,26 @@
         "data": {
           "name": "Line"
         }
+      },
+      "ext_data": {
+        "title": "Extension",
+        "description": "One extension per phone or person. An existing number is changed. If you leave the password empty, the existing one is kept; if there is none, the app creates one. The app restarts briefly afterwards.",
+        "data": {
+          "name": "Number",
+          "label": "Label",
+          "password": "Password"
+        },
+        "data_description": {
+          "name": "Internal number, 2 to 6 digits, for example 10.",
+          "label": "Display name, for example Living room."
+        }
+      },
+      "ext_remove": {
+        "title": "Remove an extension",
+        "description": "The extension is deleted from the app and the app restarts.",
+        "data": {
+          "name": "Extension"
+        }
       }
     },
     "error": {
@@ -157,14 +179,16 @@
       "save_failed": "The app could not be configured. Please enter it in the app configuration.",
       "no_supervisor": "This needs Home Assistant OS or Supervised. Please enter it in the app.",
       "app_missing": "The SIP HomePBX app is not installed.",
-      "app_unreachable": "The app is not reachable right now."
+      "app_unreachable": "The app is not reachable right now.",
+      "invalid_ext": "Digits only, 2 to 6 characters."
     },
     "abort": {
       "no_trunks": "No line is set up.",
       "no_supervisor": "This needs Home Assistant OS or Supervised. Please enter it in the app.",
       "app_missing": "The SIP HomePBX app is not installed.",
       "app_unreachable": "The app is not reachable right now.",
-      "save_failed": "The app could not be configured. Please enter it in the app configuration."
+      "save_failed": "The app could not be configured. Please enter it in the app configuration.",
+      "no_extensions": "No extension is set up."
     }
   },
   "exceptions": {
