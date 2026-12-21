@@ -73,6 +73,9 @@
       },
       "allow_emergency": {
         "name": "Allow emergency 110/112"
+      },
+      "hide_number": {
+        "name": "Hide my number"
       }
     },
     "text": {

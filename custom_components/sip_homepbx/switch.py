@@ -25,6 +25,7 @@ async def async_setup_entry(
         [
             ForwardSwitch(entry.runtime_data, entry.entry_id),
             DialSwitch(entry.runtime_data, entry.entry_id),
+            HideNumberSwitch(entry.runtime_data, entry.entry_id),
             *(
                 BlockSwitch(entry.runtime_data, entry.entry_id, key)
                 for key in BLOCK_VARIABLES
@@ -115,4 +116,27 @@ class BlockSwitch(BlockEntity, SwitchEntity):
 
     async def async_turn_off(self, **kwargs: Any) -> None:
         self.coordinator.blocks.allowed[self.key] = False
+        await self._changed()
+
+
+class HideNumberSwitch(BlockEntity, SwitchEntity):
+    """Rufnummer unterdrücken: Ausgehende Anrufe gehen ohne Absendernummer raus."""
+
+    _attr_translation_key = "hide_number"
+    _attr_icon = "mdi:phone-hangup"
+
+    def __init__(self, coordinator, entry_id: str) -> None:
+        super().__init__(coordinator, entry_id, "hide_number")
+        self._attr_unique_id = f"{entry_id}_hide_number"
+
+    @property
+    def is_on(self) -> bool:
+        return self.coordinator.blocks.hide_number
+
+    async def async_turn_on(self, **kwargs: Any) -> None:
+        self.coordinator.blocks.hide_number = True
+        await self._changed()
+
+    async def async_turn_off(self, **kwargs: Any) -> None:
+        self.coordinator.blocks.hide_number = False
         await self._changed()

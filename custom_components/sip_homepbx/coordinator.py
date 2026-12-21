@@ -13,7 +13,7 @@ from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 
 from . import diagnose
-from .blocks import BLOCK_VARIABLES, BlockSettings
+from .blocks import BLOCK_VARIABLES, HIDE_VARIABLE, BlockSettings
 from .dial import DialSettings
 from .forward import ForwardSettings
 from .api import AriAuthError, AriClient, AriConnectionError
@@ -192,6 +192,9 @@ class PbxCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 wanted = self.blocks.wire_value(key)
                 if await self.client.async_get_global(variable) != wanted:
                     await self.client.async_set_global(variable, wanted)
+            wanted = self.blocks.hide_wire_value()
+            if await self.client.async_get_global(HIDE_VARIABLE) != wanted:
+                await self.client.async_set_global(HIDE_VARIABLE, wanted)
         except AriAuthError:
             raise
         except AriConnectionError as err:

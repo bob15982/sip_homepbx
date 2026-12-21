@@ -73,6 +73,9 @@
       },
       "allow_emergency": {
         "name": "Notruf 110/112 erlauben"
+      },
+      "hide_number": {
+        "name": "Rufnummer unterdrücken"
       }
     },
     "text": {

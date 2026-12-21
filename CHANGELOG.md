@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.14.0
+- Neu: Schalter „Rufnummer unterdrücken". Ist er an, gehen alle ausgehenden Anrufe ohne Absendernummer raus, von allen Nebenstellen und auch vom DECT-Telefon an der FRITZ!Box. Der Schalter merkt sich seinen Stand und ist standardmäßig aus.
+- Braucht die App SIP HomePBX ab Version 0.10.0.
+
 ## 0.13.0
 - Neu: Dienst „SIP HomePBX: Nebenstelle anlegen" (sip_homepbx.add_extension) mit Nummer, Bezeichnung und Passwort. Er legt die Nebenstelle in der App an und startet sie neu. Er wird vom Pop-up-Wizard im Telefon-Dashboard benutzt.
 

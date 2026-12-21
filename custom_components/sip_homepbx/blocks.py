@@ -23,6 +23,9 @@ BLOCK_VARIABLES: dict[str, str] = {
     "emergency": "HOMEPBX_ALLOW_EMERGENCY",
 }
 
+# Rufnummer unterdrücken: Wert "1" heißt, ausgehende Anrufe ohne Absendernummer.
+HIDE_VARIABLE = "HOMEPBX_CLIR"
+
 
 class BlockSettings:
     """Was nach außen gewählt werden darf. Standard: alles gesperrt."""
@@ -30,17 +33,22 @@ class BlockSettings:
     def __init__(self, hass: HomeAssistant, entry_id: str) -> None:
         self._store: Store[dict] = Store(hass, STORAGE_VERSION, f"{DOMAIN}.blocks_{entry_id}")
         self.allowed: dict[str, bool] = {key: False for key in BLOCK_VARIABLES}
+        self.hide_number = False
 
     async def async_load(self) -> None:
         data = await self._store.async_load() or {}
         for key in BLOCK_VARIABLES:
             self.allowed[key] = bool(data.get(key, False))
+        self.hide_number = bool(data.get("hide_number", False))
 
     async def async_save(self) -> None:
-        await self._store.async_save(dict(self.allowed))
+        await self._store.async_save({**self.allowed, "hide_number": self.hide_number})
 
     def wire_value(self, key: str) -> str:
         return "1" if self.allowed[key] else "0"
+
+    def hide_wire_value(self) -> str:
+        return "1" if self.hide_number else "0"
 
 
 class BlockEntity(Entity):
