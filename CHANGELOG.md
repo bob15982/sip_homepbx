@@ -1,5 +1,8 @@
 # Änderungen
 
+## 0.10.1
+- Behoben: Die Integration ließ sich nicht entladen. Dadurch scheiterte das automatische Neuladen nach dem Speichern von Einstellungen (Meldung „cannot be unloaded"), und der Optionen-Dialog ließ sich nicht öffnen. Jetzt wird die Integration sauber entladen und neu geladen.
+
 ## 0.10.0
 - Neu: Anschlüsse lassen sich jetzt in Home Assistant einrichten, ohne in die App zu wechseln. Unter Einstellungen → Geräte & Dienste → SIP HomePBX → Konfigurieren gibt es jetzt ein Menü: Meldungen bei Anrufen, Anschluss einrichten oder ändern, Anschluss entfernen.
 - Beim Einrichten wählst du den Anbieter (Deutsche Glasfaser, Telekom, 1&1, o2, sipgate, Vodafone, FRITZ!Box oder anderer). Der Dialog zeigt je Anbieter, welche Zugangsdaten gebraucht werden, und fragt nur Benutzername, Passwort und bei Bedarf Rufnummer und Server.

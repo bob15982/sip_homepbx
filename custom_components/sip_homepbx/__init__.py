@@ -58,6 +58,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: PbxConfigEntry) -> bool:
     return True
 
 
+async def async_unload_entry(hass: HomeAssistant, entry: PbxConfigEntry) -> bool:
+    """Entlade die Integration (nötig zum Neuladen nach Einstellungen)."""
+    return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+
+
 async def async_remove_config_entry_device(
     hass: HomeAssistant, entry: PbxConfigEntry, device_entry: Any
 ) -> bool:
