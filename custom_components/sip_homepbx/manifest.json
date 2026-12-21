@@ -1,0 +1,17 @@
+{
+  "domain": "sip_homepbx",
+  "name": "SIP HomePBX",
+  "after_dependencies": [
+    "hassio"
+  ],
+  "codeowners": [
+    "@bob15982"
+  ],
+  "config_flow": true,
+  "documentation": "https://github.com/bob15982/sip_homepbx",
+  "integration_type": "service",
+  "iot_class": "local_polling",
+  "issue_tracker": "https://github.com/bob15982/sip_homepbx/issues",
+  "requirements": [],
+  "version": "0.15.0"
+}
