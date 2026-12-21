@@ -59,6 +59,9 @@
       },
       "extensions_offline": {
         "name": "Nebenstellen offline"
+      },
+      "call_log": {
+        "name": "Anrufliste"
       }
     },
     "switch": {

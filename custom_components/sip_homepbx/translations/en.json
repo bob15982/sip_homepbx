@@ -59,6 +59,9 @@
       },
       "extensions_offline": {
         "name": "Extensions offline"
+      },
+      "call_log": {
+        "name": "Call log"
       }
     },
     "switch": {

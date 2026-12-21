@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.16.0
+- Neu: Anrufliste. Die Integration merkt sich die letzten 50 Anrufe (eingehend, ausgehend, intern, verpasst) mit Uhrzeit, Nummer, Nebenstelle und Dauer, auch nach einem Neustart. Sie steht im Sensor „Anrufliste" (Attribut `anrufe`) und lässt sich im Dashboard anzeigen.
+- Unterdrückte Nummern erscheinen als „Unbekannt". Anrufe über Fernwahl und Rufumleitung stehen als ausgehend mit Nebenstelle „Fernwahl" beziehungsweise „→ Zielnummer".
+- Der Status-Sensor einer Nebenstelle heißt jetzt „Nebenstelle 20" statt „Nebenstelle 20 Status" (0.15.1).
+
 ## 0.15.1
 - Der Status-Sensor einer Nebenstelle heißt jetzt nur noch „Nebenstelle 20" (vorher „Nebenstelle 20 Status"). Das sieht in Kacheln im Dashboard besser aus. Die Entitäts-IDs bleiben gleich.
 

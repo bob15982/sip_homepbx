@@ -14,6 +14,7 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 
 from . import diagnose
 from .app_setup import async_get_extensions
+from .calllog import CallLog
 from .blocks import BLOCK_VARIABLES, HIDE_VARIABLE, BlockSettings
 from .dial import DialSettings
 from .forward import ForwardSettings
@@ -53,6 +54,7 @@ class PbxCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self.forward = ForwardSettings(hass, entry.entry_id)
         self.dial = DialSettings(hass, entry.entry_id)
         self.blocks = BlockSettings(hass, entry.entry_id)
+        self.calllog = CallLog(hass, entry.entry_id, self.async_update_listeners)
         self._trunk_alerts: set[str] = set()
         self._last_provider: dict[str, str | None] = {}
         self.labels: dict[str, str] = {}

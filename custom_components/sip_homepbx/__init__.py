@@ -70,6 +70,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: PbxConfigEntry) -> bool:
     await coordinator.forward.async_load()
     await coordinator.dial.async_load()
     await coordinator.blocks.async_load()
+    await coordinator.calllog.async_load()
     await coordinator.async_config_entry_first_refresh()
     entry.runtime_data = coordinator
 
@@ -85,9 +86,14 @@ async def async_setup_entry(hass: HomeAssistant, entry: PbxConfigEntry) -> bool:
     )
 
     tracker = CallTracker(on_call)
+
+    def on_event(event: dict[str, Any]) -> None:
+        tracker.handle(event)
+        coordinator.calllog.handle(event)
+
     entry.async_create_background_task(
         hass,
-        client.async_listen_events(EVENTS_APP, tracker.handle),
+        client.async_listen_events(EVENTS_APP, on_event),
         "sip_homepbx_events",
     )
     return True

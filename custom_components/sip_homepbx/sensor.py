@@ -25,7 +25,11 @@ async def async_setup_entry(
     """Lege die Sensoren an, auch für später hinzukommende Nebenstellen."""
     coordinator = entry.runtime_data
     async_add_entities(
-        [ActiveCallsSensor(coordinator, entry), ExtensionsOfflineSensor(coordinator, entry)]
+        [
+            ActiveCallsSensor(coordinator, entry),
+            ExtensionsOfflineSensor(coordinator, entry),
+            CallLogSensor(coordinator, entry),
+        ]
     )
 
     known: set[str] = set()
@@ -89,6 +93,32 @@ class ExtensionsOfflineSensor(CoordinatorEntity[PbxCoordinator], SensorEntity):
                 f"{e} ({labels[e]})" if labels.get(e) else e for e in self._offline()
             )
         }
+
+
+class CallLogSensor(CoordinatorEntity[PbxCoordinator], SensorEntity):
+    """Anrufliste: Zustand ist der letzte Anruf, die letzten Anrufe stehen im Attribut."""
+
+    _attr_has_entity_name = True
+    _attr_translation_key = "call_log"
+    _attr_icon = "mdi:phone-log"
+    _unrecorded_attributes = frozenset({"anrufe"})
+
+    def __init__(self, coordinator: PbxCoordinator, entry: PbxConfigEntry) -> None:
+        super().__init__(coordinator)
+        self._attr_unique_id = f"{entry.entry_id}_call_log"
+        self._attr_device_info = DeviceInfo(identifiers={(DOMAIN, entry.entry_id)})
+
+    @property
+    def native_value(self) -> str:
+        entries = self.coordinator.calllog.entries
+        if not entries:
+            return "Keine Anrufe"
+        last = entries[0]
+        return f"{last['richtung'].capitalize()}: {last['nummer']}"
+
+    @property
+    def extra_state_attributes(self) -> dict[str, list]:
+        return {"anrufe": self.coordinator.calllog.entries}
 
 
 class ExtensionStatusSensor(CoordinatorEntity[PbxCoordinator], SensorEntity):
