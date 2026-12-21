@@ -1,6 +1,6 @@
 # SIP HomePBX – Roadmap und Entscheidungen
 
-Stand: 20.12.2026. Alles hier wurde Schritt für Schritt abgestimmt.
+Stand: 21.12.2026 (Integration 0.16.0, App 0.10.1). Alles hier wurde Schritt für Schritt abgestimmt.
 
 ## Grundentscheidungen
 
@@ -23,21 +23,36 @@ Stand: 20.12.2026. Alles hier wurde Schritt für Schritt abgestimmt.
 - **Dashboard:** eigene Telefon-Karte (aufwendigster Teil, deshalb zuletzt).
 - **Name:** SIP HomePBX, interner Name `sip_homepbx`.
 
-## Meilensteine
+## Meilensteine (Stand 21.12.2026)
 
-1. **Grundgerüst** (erledigt): Config Flow, Verbindung zur Anlage, Sensor "Verbunden".
-2. Asterisk-App (Repo `sip_homepbx_app`): Grundgerüst erledigt (v0.1.0, ARI mit starkem Passwort). Offen: automatische Einrichtung und Erkennung durch die Integration, Test auf echtem HAOS.
-3. Nebenstellen pro Person, Status-Entitäten, Anruf-Ereignisse.
-4. Anschlüsse: generischer Trunk, Fritz!Box, Anbieter-Vorlagen.
-5. Handy-Setup: QR-Code, Companion-Benachrichtigung, Push.
-6. Aktionen und Zusatzfunktionen (Anrufbeantworter, Telefonbuch, Türklingel, Sperrliste, Durchsage, Anrufliste, Blueprints).
-7. Sicherheit und Fernzugriff (Wahlregeln, Sperre bei Fehlversuchen, TLS/WireGuard-Anleitung).
-8. Telefon-Karte fürs Dashboard.
+1. **Grundgerüst**: erledigt (Config Flow, Verbindung zur Anlage, Sensor "Verbunden").
+2. **Asterisk-App** (Repo `sip_homepbx_app`): erledigt und auf echtem HAOS im Betrieb (App 0.10.1). Die Integration richtet sie über den Supervisor ein.
+3. **Nebenstellen, Status, Ereignisse**: erledigt. Nebenstellen frei anlegbar (Dialog und Wizard im Dashboard), Status und "angemeldet" je Nebenstelle, aktive Gespräche, Nebenstellen offline, Anruf-Ereignisse. Offen: Anrufen/Auflegen als Aktion, Nebenstellen automatisch pro HA-Person.
+4. **Anschlüsse**: erledigt. Generischer Trunk, FRITZ!Box, Anbieter-Vorlagen (Deutsche Glasfaser, Telekom, 1&1, o2, sipgate, Vodafone), Einrichtung in der Integration, Status mit Klartext-Hinweisen. Offen: TLS.
+5. **Handy-Setup**: teilweise. Meldungen bei Anrufen (Handy, Alexa, Lautsprecher) sind da. Offen: QR-Code pro Person, Push-Dienst für das Klingeln im Hintergrund (Linphone-Aussagen vorher prüfen).
+6. **Aktionen und Zusatzfunktionen**: teilweise. Erledigt: Rufumleitung, Fernwahl per PIN, Rufnummer unterdrücken, Anrufliste (letzte 50). Offen: Anrufen/Auflegen, Ansage (TTS), Nicht stören je Person, Anrufbeantworter, Telefonbuch/Anrufername, Türklingel-Anruf, Sperrliste, Durchsage, Blueprints.
+7. **Sicherheit und Fernzugriff**: teilweise. Erledigt: Sperren (Ausland, teure Nummern, Notruf), Sperre der Fernwahl nach 6 falschen PINs, starke Passwörter. Offen: Fernzugriff (VPN oder SIP über TLS), Sperre bei Fehlversuchen an der Anmeldung, Anleitung.
+8. **Telefon im Dashboard**: vorläufig mit Kacheln gelöst (Dashboard "Telefon" mit Status, Nebenstellen von selbst, Rufumleitung, Fernwahl, Sperren, Absendernummer, Einstellungen, letzte Anrufe; Hinweise auf der Startseite). Offen: eigene Telefon-Karte.
+
+## Als Nächstes (Vorschlag)
+
+1. Live-Tests mit echten Anrufen: ausgehend vom DECT-Telefon (mit Freizeichen), Fernwahl, Rufumleitung, Anrufliste.
+2. Kürzere Anmeldezeit (Expiry) an den Endgeräten, damit die Telefone nach einem App-Neustart schneller wieder online sind.
+3. Fernzugriff mit Push für das Klingeln im Hintergrund (Hauptziel: Handys als Festnetz auch unterwegs).
+4. QR-Code für das Handy-Setup (Diana).
+5. Telefonbuch und Anrufername, Anrufbeantworter.
+6. Rufumleitung bei mehreren klingelnden Telefonen klären (alle klingeln lassen, dann umleiten?).
+
+## Technische Schulden
+
+- Veraltetes `via_device` in `binary_sensor.py` und `sensor.py` (Home Assistant 2027.8): auf `via_device_id` umstellen.
+- Erzeugte Passwörter (Schnittstelle, Nebenstellen) bei Gelegenheit erneuern.
+- Browser Mod und auto-entities sind für die Dashboard-Kacheln nötig (Wizard-Pop-up und dynamische Nebenstellen). Ohne sie bleiben diese Kacheln leer.
 
 ## Offene Punkte
 
 - ~~GitHub-Name eintragen~~ (erledigt: bob15982)
-- Lizenz wählen und `LICENSE` anlegen (Marketplace/HACS empfiehlt eine).
+- ~~Lizenz~~ (erledigt: Apache 2.0)
 - Marketplace: Hängt am Release eine ZIP, muss `hacs.json` oben in der ZIP liegen. Sonst einfach keine ZIP anhängen.
 - Es gibt ähnliche Projekte (z. B. SIP-HASS von TECH7Fox, ha-sip). Unsere Abgrenzung: Alles-in-einem, Fritz!Box und Anbieter-Vorlagen, QR-Setup, sichere Voreinstellungen.
 - Aussagen zu Linphone-Provisionierung und Push-Diensten vor dem Bau von Meilenstein 5 prüfen.
@@ -71,3 +86,11 @@ Stand: 20.12.2026. Alles hier wurde Schritt für Schritt abgestimmt.
 - Weg dahin: Die Integration legt die Einstellungen in der Anlage ab, die App liest sie und lädt die Konfiguration neu.
 - Die App behält nur, was sie zum Starten braucht (ARI-Zugang, Ports).
 - Anschlüsse einrichten, ändern und entfernen über das Konfigurieren-Menü der Integration (0.10.0, schreibt die App-Optionen über den Supervisor). Nebenstellen ebenfalls (0.11.0). SIP-Protokoll ebenfalls (0.12.0).
+
+## Stand 0.10.0 bis 0.16.0 (20./21.12.2026)
+- 0.10.0 bis 0.12.0: Anschluss, Nebenstellen und SIP-Protokoll in der Integration einrichten. 0.10.1: Integration lässt sich sauber entladen und neu laden.
+- 0.13.0: Dienst `sip_homepbx.add_extension` und Wizard-Pop-up im Dashboard (Browser Mod). DECT-Telefone laufen über die FRITZ!Box als Nebenstelle (FRITZ!Box meldet sich wie ein Telefon an der Anlage an, ohne eigene Telefonie).
+- 0.14.0 (App 0.10.0): Schalter "Rufnummer unterdrücken" für alle ausgehenden Anrufe. Funktioniert (am Handy erscheint "Unbekannt").
+- App 0.10.1: Freizeichen bei ausgehenden Anrufen.
+- 0.15.0/0.15.1: Sensor "Nebenstellen offline", Nummer und Bezeichnung als Attribute, kürzere Namen.
+- 0.16.0: Anrufliste (eingehend, ausgehend, intern, verpasst, mit Dauer), im Sensor "Anrufliste".
