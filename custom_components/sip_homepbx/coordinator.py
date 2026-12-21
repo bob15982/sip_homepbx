@@ -13,6 +13,7 @@ from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 
 from . import diagnose
+from .app_setup import async_get_extensions
 from .blocks import BLOCK_VARIABLES, HIDE_VARIABLE, BlockSettings
 from .dial import DialSettings
 from .forward import ForwardSettings
@@ -54,6 +55,9 @@ class PbxCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self.blocks = BlockSettings(hass, entry.entry_id)
         self._trunk_alerts: set[str] = set()
         self._last_provider: dict[str, str | None] = {}
+        self.labels: dict[str, str] = {}
+        self._labels_for: set[str] | None = None
+        self._label_age = 0
 
     async def _async_update_data(self) -> dict[str, Any]:
         try:
@@ -92,6 +96,7 @@ class PbxCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             else:
                 extensions[ext] = STATE_IDLE
         trunk_reg = await self._async_read_trunk_registrations(trunks)
+        await self._async_refresh_labels(set(extensions))
         return {
             "connected": True,
             "version": version,
@@ -100,6 +105,21 @@ class PbxCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             "trunk_reg": trunk_reg,
             "calls": len(channels),
         }
+
+    async def _async_refresh_labels(self, current: set[str]) -> None:
+        """Bezeichnungen der Nebenstellen aus der App lesen (bei Änderung, sonst alle 5 Minuten)."""
+        self._label_age += 1
+        if current == self._labels_for and self._label_age < 20:
+            return
+        self._label_age = 0
+        try:
+            exts = await async_get_extensions(self.hass)
+        except Exception:  # noqa: BLE001
+            return  # Ohne Supervisor gibt es keine Bezeichnungen, die Nummer genügt
+        self.labels = {
+            str(e.get("name")): str(e.get("label") or "") for e in exts if e.get("name")
+        }
+        self._labels_for = current
 
     async def _async_read_trunk_registrations(
         self, trunks: dict[str, bool]

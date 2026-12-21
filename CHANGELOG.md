@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.15.0
+- Neu: Sensor „Nebenstellen offline" (Anzahl der nicht angemeldeten Nebenstellen, die Nummern stehen im Attribut). Damit lässt sich im Dashboard ein Hinweis zeigen, wenn eine Nebenstelle fehlt.
+- Neu: Der Status-Sensor jeder Nebenstelle trägt jetzt Nummer und Bezeichnung als Attribute (Bezeichnung aus der App, nur mit Home Assistant OS oder Supervised). Damit kann das Dashboard alle Nebenstellen von selbst auflisten.
+
 ## 0.14.0
 - Neu: Schalter „Rufnummer unterdrücken". Ist er an, gehen alle ausgehenden Anrufe ohne Absendernummer raus, von allen Nebenstellen und auch vom DECT-Telefon an der FRITZ!Box. Der Schalter merkt sich seinen Stand und ist standardmäßig aus.
 - Braucht die App SIP HomePBX ab Version 0.10.0.

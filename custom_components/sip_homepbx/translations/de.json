@@ -56,6 +56,9 @@
           "idle": "Frei",
           "in_call": "Im Gespräch"
         }
+      },
+      "extensions_offline": {
+        "name": "Nebenstellen offline"
       }
     },
     "switch": {

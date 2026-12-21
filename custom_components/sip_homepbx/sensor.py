@@ -24,7 +24,9 @@ async def async_setup_entry(
 ) -> None:
     """Lege die Sensoren an, auch für später hinzukommende Nebenstellen."""
     coordinator = entry.runtime_data
-    async_add_entities([ActiveCallsSensor(coordinator, entry)])
+    async_add_entities(
+        [ActiveCallsSensor(coordinator, entry), ExtensionsOfflineSensor(coordinator, entry)]
+    )
 
     known: set[str] = set()
 
@@ -58,6 +60,37 @@ class ActiveCallsSensor(CoordinatorEntity[PbxCoordinator], SensorEntity):
         return self.coordinator.data["calls"]
 
 
+class ExtensionsOfflineSensor(CoordinatorEntity[PbxCoordinator], SensorEntity):
+    """Wie viele Nebenstellen gerade nicht angemeldet sind (für Hinweise im Dashboard)."""
+
+    _attr_has_entity_name = True
+    _attr_translation_key = "extensions_offline"
+    _attr_state_class = SensorStateClass.MEASUREMENT
+    _attr_icon = "mdi:phone-off"
+
+    def __init__(self, coordinator: PbxCoordinator, entry: PbxConfigEntry) -> None:
+        super().__init__(coordinator)
+        self._attr_unique_id = f"{entry.entry_id}_extensions_offline"
+        self._attr_device_info = DeviceInfo(identifiers={(DOMAIN, entry.entry_id)})
+
+    def _offline(self) -> list[str]:
+        exts = self.coordinator.data["extensions"]
+        return sorted(e for e, st in exts.items() if st == STATE_OFFLINE)
+
+    @property
+    def native_value(self) -> int:
+        return len(self._offline())
+
+    @property
+    def extra_state_attributes(self) -> dict[str, str]:
+        labels = self.coordinator.labels
+        return {
+            "nebenstellen": ", ".join(
+                f"{e} ({labels[e]})" if labels.get(e) else e for e in self._offline()
+            )
+        }
+
+
 class ExtensionStatusSensor(CoordinatorEntity[PbxCoordinator], SensorEntity):
     """Status einer Nebenstelle: offline, frei oder im Gespräch."""
 
@@ -86,3 +119,7 @@ class ExtensionStatusSensor(CoordinatorEntity[PbxCoordinator], SensorEntity):
     @property
     def native_value(self) -> str:
         return self.coordinator.data["extensions"].get(self._ext, STATE_OFFLINE)
+
+    @property
+    def extra_state_attributes(self) -> dict[str, str]:
+        return {"nummer": self._ext, "bezeichnung": self.coordinator.labels.get(self._ext, "")}
