@@ -1,5 +1,12 @@
 # Änderungen
 
+## 0.10.0
+- Neu: Anschlüsse lassen sich jetzt in Home Assistant einrichten, ohne in die App zu wechseln. Unter Einstellungen → Geräte & Dienste → SIP HomePBX → Konfigurieren gibt es jetzt ein Menü: Meldungen bei Anrufen, Anschluss einrichten oder ändern, Anschluss entfernen.
+- Beim Einrichten wählst du den Anbieter (Deutsche Glasfaser, Telekom, 1&1, o2, sipgate, Vodafone, FRITZ!Box oder anderer). Der Dialog zeigt je Anbieter, welche Zugangsdaten gebraucht werden, und fragt nur Benutzername, Passwort und bei Bedarf Rufnummer und Server.
+- Die Einstellungen werden in der App gespeichert und die App startet kurz neu (laufende Gespräche brechen ab). Lässt du beim Ändern das Passwort leer, bleibt das bisherige erhalten. Das Passwort wird nirgends angezeigt.
+- Das geht nur mit Home Assistant OS oder Supervised und braucht die App SIP HomePBX ab Version 0.9.0. Sonst zeigt der Dialog einen Hinweis und man trägt den Anschluss wie bisher in der App ein.
+- Die bisherigen Meldungs-Einstellungen sind unverändert, nur ein Menüpunkt weiter.
+
 ## 0.9.0
 - Neu: Der Anschluss zeigt jetzt die echte Anmeldung beim Anbieter (angemeldet, abgelehnt, nicht angemeldet) statt nur, ob der Server antwortet. Braucht die App SIP HomePBX ab Version 0.9.0, mit älterer App bleibt es bei der bisherigen Anzeige.
 - Neu: Zum Anschluss gehört jetzt ein Hinweis in Klartext (Attribut "hint"), zum Beispiel was bei abgelehnter Anmeldung zu prüfen ist, mit Besonderheiten je Anbieter.

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 import logging
+import re
 from typing import Any
 
 import voluptuous as vol
@@ -29,6 +30,12 @@ from homeassistant.helpers.selector import (
     TextSelectorType,
 )
 
+from .app_setup import (
+    AppSetupError,
+    async_get_trunks,
+    async_remove_trunk,
+    async_save_trunk,
+)
 from .api import AriAuthError, AriClient, AriConnectionError
 from .const import (
     CONF_NOTIFY_ENTITIES,
@@ -41,6 +48,7 @@ from .const import (
     DOMAIN,
 )
 from .notifier import notify_services
+from .providers import NEEDS_HOST, PROVIDERS, provider_hint
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -53,7 +61,114 @@ PASSWORD_SELECTOR = TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWO
 class SipHomePbxOptionsFlow(OptionsFlowWithReload):
     """Einstellungen: Meldung bei eingehenden Anrufen."""
 
+    _trunk: dict[str, Any]
+
     async def async_step_init(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Menü: Meldungen, Anschluss einrichten, Anschluss entfernen."""
+        return self.async_show_menu(
+            step_id="init",
+            menu_options=["notify", "trunk_provider", "trunk_remove"],
+        )
+
+    async def async_step_trunk_provider(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Anschluss: Anbieter und Name wählen."""
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            name = user_input["name"].strip().lower()
+            if not re.fullmatch(r"[a-z0-9]{2,16}", name):
+                errors["name"] = "invalid_name"
+            else:
+                self._trunk = {"name": name, "type": user_input["provider"]}
+                return await self.async_step_trunk_data()
+        return self.async_show_form(
+            step_id="trunk_provider",
+            data_schema=vol.Schema(
+                {
+                    vol.Required("provider", default="deutsche_glasfaser"): SelectSelector(
+                        SelectSelectorConfig(
+                            options=list(PROVIDERS),
+                            translation_key="trunk_provider",
+                            mode=SelectSelectorMode.DROPDOWN,
+                        )
+                    ),
+                    vol.Required("name", default="dg"): str,
+                }
+            ),
+            errors=errors,
+        )
+
+    async def async_step_trunk_data(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Anschluss: Zugangsdaten eingeben und in der App speichern."""
+        errors: dict[str, str] = {}
+        provider = self._trunk["type"]
+        if user_input is not None:
+            host = (user_input.get("host") or "").strip()
+            if provider in NEEDS_HOST and not host:
+                errors["host"] = "host_required"
+            else:
+                trunk = {
+                    **self._trunk,
+                    "host": host,
+                    "username": user_input["username"].strip(),
+                    "password": user_input.get("password") or "",
+                    "number": (user_input.get("number") or "").strip(),
+                }
+                try:
+                    await async_save_trunk(self.hass, trunk)
+                except AppSetupError as err:
+                    errors["base"] = str(err)
+                else:
+                    return self.async_create_entry(data=dict(self.config_entry.options))
+        schema: dict[Any, Any] = {}
+        if provider in NEEDS_HOST:
+            schema[vol.Required("host")] = str
+        schema[vol.Required("username")] = str
+        schema[vol.Optional("password")] = PASSWORD_SELECTOR
+        schema[vol.Optional("number")] = str
+        return self.async_show_form(
+            step_id="trunk_data",
+            data_schema=vol.Schema(schema),
+            description_placeholders={
+                "hint": provider_hint(provider, self.hass.config.language),
+                "name": self._trunk["name"],
+            },
+            errors=errors,
+        )
+
+    async def async_step_trunk_remove(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Anschluss entfernen."""
+        try:
+            names = [t["name"] for t in await async_get_trunks(self.hass)]
+        except AppSetupError as err:
+            return self.async_abort(reason=str(err))
+        if not names:
+            return self.async_abort(reason="no_trunks")
+        if user_input is not None:
+            try:
+                await async_remove_trunk(self.hass, user_input["name"])
+            except AppSetupError as err:
+                return self.async_abort(reason=str(err))
+            return self.async_create_entry(data=dict(self.config_entry.options))
+        return self.async_show_form(
+            step_id="trunk_remove",
+            data_schema=vol.Schema(
+                {
+                    vol.Required("name"): SelectSelector(
+                        SelectSelectorConfig(options=names, mode=SelectSelectorMode.DROPDOWN)
+                    )
+                }
+            ),
+        )
+
+    async def async_step_notify(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         if user_input is not None:
@@ -76,7 +191,7 @@ class SipHomePbxOptionsFlow(OptionsFlowWithReload):
         )
         options = self.config_entry.options
         return self.async_show_form(
-            step_id="init",
+            step_id="notify",
             data_schema=vol.Schema(
                 {
                     vol.Optional(

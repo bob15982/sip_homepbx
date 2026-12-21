@@ -95,6 +95,15 @@
   "options": {
     "step": {
       "init": {
+        "title": "Set up SIP HomePBX",
+        "description": "What would you like to set up?",
+        "menu_options": {
+          "notify": "Call notifications",
+          "trunk_provider": "Set up or change a line",
+          "trunk_remove": "Remove a line"
+        }
+      },
+      "notify": {
         "title": "Call notifications",
         "description": "Choose where incoming and missed calls are reported. You can pick several targets. Everything is optional.",
         "data": {
@@ -111,7 +120,51 @@
           "tts_entity": "Needed for announcements on speakers.",
           "notify_offline": "You get a notice when calls no longer reach that extension."
         }
+      },
+      "trunk_provider": {
+        "title": "Line: choose provider",
+        "description": "Choose your phone provider. Server and specifics are then known. Choose \"Other provider\" if yours is not listed. An existing name is changed.",
+        "data": {
+          "provider": "Provider",
+          "name": "Name of the line"
+        },
+        "data_description": {
+          "name": "Short, lowercase letters and digits only, for example dg."
+        }
+      },
+      "trunk_data": {
+        "title": "Line {name}: credentials",
+        "description": "{hint}\n\nThe app restarts briefly afterwards. If you leave the password empty, the existing one is kept.",
+        "data": {
+          "host": "Server",
+          "username": "User name",
+          "password": "Password",
+          "number": "Phone number (if the provider needs it to register)"
+        }
+      },
+      "trunk_remove": {
+        "title": "Remove a line",
+        "description": "The line is deleted from the app and the app restarts.",
+        "data": {
+          "name": "Line"
+        }
       }
+    },
+    "error": {
+      "invalid_name": "Lowercase letters and digits only, 2 to 16 characters.",
+      "host_required": "This provider needs a server.",
+      "password_missing": "Please enter a password.",
+      "save_failed": "The app could not be configured. Please enter it in the app configuration.",
+      "no_supervisor": "This needs Home Assistant OS or Supervised. Please enter it in the app.",
+      "app_missing": "The SIP HomePBX app is not installed.",
+      "app_unreachable": "The app is not reachable right now."
+    },
+    "abort": {
+      "no_trunks": "No line is set up.",
+      "no_supervisor": "This needs Home Assistant OS or Supervised. Please enter it in the app.",
+      "app_missing": "The SIP HomePBX app is not installed.",
+      "app_unreachable": "The app is not reachable right now.",
+      "save_failed": "The app could not be configured. Please enter it in the app configuration."
     }
   },
   "exceptions": {
@@ -126,6 +179,20 @@
     },
     "dial_pin_short": {
       "message": "The PIN needs at least 4 digits."
+    }
+  },
+  "selector": {
+    "trunk_provider": {
+      "options": {
+        "deutsche_glasfaser": "Deutsche Glasfaser",
+        "telekom": "Telekom",
+        "1und1": "1&1",
+        "o2": "o2",
+        "sipgate": "sipgate",
+        "vodafone": "Vodafone",
+        "fritzbox": "FRITZ!Box",
+        "generic": "Other provider"
+      }
     }
   }
 }

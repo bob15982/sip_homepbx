@@ -95,6 +95,15 @@
   "options": {
     "step": {
       "init": {
+        "title": "SIP HomePBX einstellen",
+        "description": "Was möchtest du einstellen?",
+        "menu_options": {
+          "notify": "Meldungen bei Anrufen",
+          "trunk_provider": "Anschluss einrichten oder ändern",
+          "trunk_remove": "Anschluss entfernen"
+        }
+      },
+      "notify": {
         "title": "Meldung bei Anrufen",
         "description": "Wähle, wo eingehende und verpasste Anrufe gemeldet werden. Du kannst mehrere Ziele wählen. Alles ist optional.",
         "data": {
@@ -111,7 +120,51 @@
           "tts_entity": "Wird für die Ansage auf Lautsprechern gebraucht.",
           "notify_offline": "Du bekommst eine Meldung, wenn Anrufe dort nicht mehr ankommen."
         }
+      },
+      "trunk_provider": {
+        "title": "Anschluss: Anbieter wählen",
+        "description": "Wähle deinen Telefonanbieter. Server und Besonderheiten sind dann schon bekannt. Wähle „Anderer Anbieter“, wenn deiner nicht dabei ist. Ein vorhandener Name wird geändert.",
+        "data": {
+          "provider": "Anbieter",
+          "name": "Name des Anschlusses"
+        },
+        "data_description": {
+          "name": "Kurz, nur Kleinbuchstaben und Ziffern, zum Beispiel dg."
+        }
+      },
+      "trunk_data": {
+        "title": "Anschluss {name}: Zugangsdaten",
+        "description": "{hint}\n\nDie App wird danach kurz neu gestartet. Lässt du das Passwort leer, bleibt das bisherige erhalten.",
+        "data": {
+          "host": "Server",
+          "username": "Benutzername",
+          "password": "Passwort",
+          "number": "Rufnummer (falls der Anbieter sie zur Anmeldung braucht)"
+        }
+      },
+      "trunk_remove": {
+        "title": "Anschluss entfernen",
+        "description": "Der Anschluss wird aus der App gelöscht und die App neu gestartet.",
+        "data": {
+          "name": "Anschluss"
+        }
       }
+    },
+    "error": {
+      "invalid_name": "Nur Kleinbuchstaben und Ziffern, 2 bis 16 Zeichen.",
+      "host_required": "Bei diesem Anbieter muss der Server eingetragen werden.",
+      "password_missing": "Bitte ein Passwort eintragen.",
+      "save_failed": "Die App ließ sich nicht einstellen. Bitte in der App unter Konfiguration eintragen.",
+      "no_supervisor": "Das geht nur mit Home Assistant OS oder Supervised. Bitte in der App eintragen.",
+      "app_missing": "Die App SIP HomePBX ist nicht installiert.",
+      "app_unreachable": "Die App ist gerade nicht erreichbar."
+    },
+    "abort": {
+      "no_trunks": "Es ist kein Anschluss eingerichtet.",
+      "no_supervisor": "Das geht nur mit Home Assistant OS oder Supervised. Bitte in der App eintragen.",
+      "app_missing": "Die App SIP HomePBX ist nicht installiert.",
+      "app_unreachable": "Die App ist gerade nicht erreichbar.",
+      "save_failed": "Die App ließ sich nicht einstellen. Bitte in der App unter Konfiguration eintragen."
     }
   },
   "exceptions": {
@@ -126,6 +179,20 @@
     },
     "dial_pin_short": {
       "message": "Die PIN braucht mindestens 4 Ziffern."
+    }
+  },
+  "selector": {
+    "trunk_provider": {
+      "options": {
+        "deutsche_glasfaser": "Deutsche Glasfaser",
+        "telekom": "Telekom",
+        "1und1": "1&1",
+        "o2": "o2",
+        "sipgate": "sipgate",
+        "vodafone": "Vodafone",
+        "fritzbox": "FRITZ!Box",
+        "generic": "Anderer Anbieter"
+      }
     }
   }
 }

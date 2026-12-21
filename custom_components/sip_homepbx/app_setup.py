@@ -1,0 +1,102 @@
+"""Anschlüsse in der App SIP HomePBX einrichten (über den Supervisor)."""
+
+from __future__ import annotations
+
+import logging
+from typing import Any
+
+from homeassistant.core import HomeAssistant
+
+_LOGGER = logging.getLogger(__name__)
+
+APP_NAME = "SIP HomePBX (Asterisk)"
+
+
+class AppSetupError(Exception):
+    """Die App ist nicht erreichbar oder lässt sich nicht einstellen."""
+
+
+async def _manager(hass: HomeAssistant):
+    """Liefere den AddonManager der App oder wirf AppSetupError."""
+    if "hassio" not in hass.config.components:
+        raise AppSetupError("no_supervisor")
+    try:
+        from homeassistant.components.hassio import AddonManager  # noqa: PLC0415
+        from homeassistant.components.hassio.handler import (  # noqa: PLC0415
+            get_supervisor_client,
+        )
+    except ImportError as err:
+        raise AppSetupError("no_supervisor") from err
+    try:
+        apps = await get_supervisor_client(hass).addons.list()
+    except Exception as err:  # noqa: BLE001
+        _LOGGER.debug("App-Liste nicht lesbar: %s", err)
+        raise AppSetupError("app_unreachable") from err
+    slug = next(
+        (
+            a.slug
+            for a in apps
+            if a.slug == "sip_homepbx" or a.slug.endswith("_sip_homepbx")
+        ),
+        None,
+    )
+    if slug is None:
+        raise AppSetupError("app_missing")
+    return AddonManager(hass, _LOGGER, APP_NAME, slug)
+
+
+async def async_get_trunks(hass: HomeAssistant) -> list[dict[str, Any]]:
+    """Lies die Anschlüsse der App (ohne Passwörter)."""
+    manager = await _manager(hass)
+    try:
+        info = await manager.async_get_addon_info()
+    except Exception as err:  # noqa: BLE001
+        raise AppSetupError("app_unreachable") from err
+    trunks = (info.options or {}).get("trunks") or []
+    return [{k: v for k, v in t.items() if k != "password"} for t in trunks]
+
+
+async def async_save_trunk(hass: HomeAssistant, trunk: dict[str, Any]) -> None:
+    """Lege einen Anschluss an oder ändere ihn, dann die App neu starten.
+
+    Bleibt das Passwort leer, bleibt das bisherige erhalten.
+    """
+    manager = await _manager(hass)
+    try:
+        info = await manager.async_get_addon_info()
+        options = dict(info.options or {})
+        trunks = [dict(t) for t in options.get("trunks") or []]
+        old = next((t for t in trunks if t.get("name") == trunk["name"]), None)
+        new = {k: v for k, v in trunk.items() if v not in (None, "")}
+        if "password" not in new:
+            if old is None or not old.get("password"):
+                raise AppSetupError("password_missing")
+            new["password"] = old["password"]
+        if old is None:
+            trunks.append(new)
+        else:
+            trunks[trunks.index(old)] = new
+        options["trunks"] = trunks
+        await manager.async_set_addon_options(options)
+        await manager.async_restart_addon()
+    except AppSetupError:
+        raise
+    except Exception as err:  # noqa: BLE001
+        _LOGGER.warning("Anschluss konnte nicht gespeichert werden: %s", err)
+        raise AppSetupError("save_failed") from err
+
+
+async def async_remove_trunk(hass: HomeAssistant, name: str) -> None:
+    """Entferne einen Anschluss aus der App und starte sie neu."""
+    manager = await _manager(hass)
+    try:
+        info = await manager.async_get_addon_info()
+        options = dict(info.options or {})
+        options["trunks"] = [
+            t for t in options.get("trunks") or [] if t.get("name") != name
+        ]
+        await manager.async_set_addon_options(options)
+        await manager.async_restart_addon()
+    except Exception as err:  # noqa: BLE001
+        _LOGGER.warning("Anschluss konnte nicht entfernt werden: %s", err)
+        raise AppSetupError("save_failed") from err
