@@ -96,6 +96,7 @@ class ExtensionStatusSensor(CoordinatorEntity[PbxCoordinator], SensorEntity):
 
     _attr_has_entity_name = True
     _attr_translation_key = "extension_status"
+    _attr_name = None  # Anzeigename = Name der Nebenstelle, z. B. "Nebenstelle 20"
     _attr_device_class = SensorDeviceClass.ENUM
     _attr_options = [STATE_OFFLINE, STATE_IDLE, STATE_IN_CALL]
 

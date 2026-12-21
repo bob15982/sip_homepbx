@@ -1,5 +1,8 @@
 # Änderungen
 
+## 0.15.1
+- Der Status-Sensor einer Nebenstelle heißt jetzt nur noch „Nebenstelle 20" (vorher „Nebenstelle 20 Status"). Das sieht in Kacheln im Dashboard besser aus. Die Entitäts-IDs bleiben gleich.
+
 ## 0.15.0
 - Neu: Sensor „Nebenstellen offline" (Anzahl der nicht angemeldeten Nebenstellen, die Nummern stehen im Attribut). Damit lässt sich im Dashboard ein Hinweis zeigen, wenn eine Nebenstelle fehlt.
 - Neu: Der Status-Sensor jeder Nebenstelle trägt jetzt Nummer und Bezeichnung als Attribute (Bezeichnung aus der App, nur mit Home Assistant OS oder Supervised). Damit kann das Dashboard alle Nebenstellen von selbst auflisten.
