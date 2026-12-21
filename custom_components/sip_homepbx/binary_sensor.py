@@ -12,6 +12,7 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from . import PbxConfigEntry
+from . import diagnose
 from .const import DOMAIN, STATE_OFFLINE
 from .coordinator import PbxCoordinator
 
@@ -107,7 +108,7 @@ class ExtensionRegisteredSensor(CoordinatorEntity[PbxCoordinator], BinarySensorE
 
 
 class TrunkConnectedSensor(CoordinatorEntity[PbxCoordinator], BinarySensorEntity):
-    """Zeigt, ob der Anschluss zum Amt (Fritz!Box oder Anbieter) antwortet."""
+    """Zeigt, ob der Anschluss beim Anbieter angemeldet ist (sonst: ob er antwortet)."""
 
     _attr_has_entity_name = True
     _attr_translation_key = "trunk_connected"
@@ -130,6 +131,25 @@ class TrunkConnectedSensor(CoordinatorEntity[PbxCoordinator], BinarySensorEntity
     def available(self) -> bool:
         return super().available and self.coordinator.data["connected"]
 
+    def _registration(self) -> dict[str, str | None]:
+        return (self.coordinator.data.get("trunk_reg") or {}).get(self._name) or {}
+
     @property
     def is_on(self) -> bool:
+        status = self._registration().get("status")
+        if status is not None:
+            # Echte Anmeldung beim Anbieter (App ab 0.9.0)
+            return status == diagnose.REGISTERED
         return bool(self.coordinator.data["trunks"].get(self._name))
+
+    @property
+    def extra_state_attributes(self) -> dict[str, str | None]:
+        reg = self._registration()
+        status = reg.get("status")
+        return {
+            "registration": status,
+            "provider": reg.get("provider"),
+            "hint": diagnose.hint(
+                status, reg.get("provider"), self.hass.config.language
+            ),
+        }

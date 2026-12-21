@@ -44,7 +44,7 @@ Stand: 20.12.2026. Alles hier wurde Schritt für Schritt abgestimmt.
 
 - Meilenstein 3 (Stand 0.2.0): Nebenstellen per App-Option, Status-Entitäten je Nebenstelle (angemeldet, Status), aktive Gespräche. Offen: Anruf-Ereignisse, Aktionen (Anrufen/Auflegen), automatische Anlage der Nebenstellen durch die Integration.
 
-- Meilenstein 4 (Stand 0.4.0): Anschlüsse zum Amt (Fritz!Box und generisch), Wählregeln, Entität "Anschluss verbunden". Offen: Anbieter-Vorlagen, TLS, Anschluss-Status per Registrierung statt Erreichbarkeit.
+- Meilenstein 4 (Stand 0.4.0): Anschlüsse zum Amt (Fritz!Box und generisch), Wählregeln, Entität "Anschluss verbunden". Erledigt in 0.9.0: Anbieter-Vorlagen (in der App), Anschluss-Status per Registrierung mit Klartext-Hinweisen. Offen: TLS.
 
 ## Stand 0.5.0 – Anruf-Meldungen
 - Die Integration hört per ARI-Websocket auf die Ereignisse der Anlage und erkennt eingehende Anrufe (Kanal `PJSIP/trunk-*` im Kontext `from-trunk-*`).
@@ -70,3 +70,4 @@ Stand: 20.12.2026. Alles hier wurde Schritt für Schritt abgestimmt.
 - Als Nächstes aus der App in die Integration verlegen: Nebenstellen, Anschlüsse, SIP-Protokoll.
 - Weg dahin: Die Integration legt die Einstellungen in der Anlage ab, die App liest sie und lädt die Konfiguration neu.
 - Die App behält nur, was sie zum Starten braucht (ARI-Zugang, Ports).
+- Einrichtung der Anschlüsse (Anbieter wählen, Zugangsdaten eingeben) soll in den Einrichtungsdialog der Integration. Voraussetzung: prüfen, ob die Integration die App-Optionen über den Supervisor schreiben darf.

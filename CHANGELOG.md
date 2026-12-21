@@ -1,5 +1,11 @@
 # Änderungen
 
+## 0.9.0
+- Neu: Der Anschluss zeigt jetzt die echte Anmeldung beim Anbieter (angemeldet, abgelehnt, nicht angemeldet) statt nur, ob der Server antwortet. Braucht die App SIP HomePBX ab Version 0.9.0, mit älterer App bleibt es bei der bisherigen Anzeige.
+- Neu: Zum Anschluss gehört jetzt ein Hinweis in Klartext (Attribut "hint"), zum Beispiel was bei abgelehnter Anmeldung zu prüfen ist, mit Besonderheiten je Anbieter.
+- Neu: Wird die Anmeldung abgelehnt, zeigt Home Assistant einmal eine Meldung. Sie verschwindet, sobald der Anschluss angemeldet ist.
+- Behoben (Aufräumen): Zwischendateien (__pycache__) liegen nicht mehr im Repository.
+
 ## 0.8.0
 - Neu: Die Sperren sind jetzt Schalter in Home Assistant: Ausland erlauben, Teure Nummern erlauben, Notruf 110/112 erlauben. Aus heißt gesperrt (Standard).
 - Dafür entfallen die drei Optionen in der App. Braucht die App SIP HomePBX ab Version 0.8.0.

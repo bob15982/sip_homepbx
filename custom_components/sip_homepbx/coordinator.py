@@ -12,6 +12,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 
+from . import diagnose
 from .blocks import BLOCK_VARIABLES, BlockSettings
 from .dial import DialSettings
 from .forward import ForwardSettings
@@ -27,6 +28,8 @@ from .const import (
     STATE_IN_CALL,
     STATE_OFFLINE,
     TRUNK_PREFIX,
+    TRUNK_PROVIDER_VARIABLE,
+    TRUNK_REG_VARIABLE,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -49,6 +52,8 @@ class PbxCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self.forward = ForwardSettings(hass, entry.entry_id)
         self.dial = DialSettings(hass, entry.entry_id)
         self.blocks = BlockSettings(hass, entry.entry_id)
+        self._trunk_alerts: set[str] = set()
+        self._last_provider: dict[str, str | None] = {}
 
     async def _async_update_data(self) -> dict[str, Any]:
         try:
@@ -57,7 +62,7 @@ class PbxCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             raise ConfigEntryAuthFailed from err
         except AriConnectionError:
             # Keine Ausnahme: "nicht erreichbar" ist ein gültiger Zustand.
-            return {"connected": False, "version": None, "extensions": {}, "trunks": {}, "calls": 0}
+            return {"connected": False, "version": None, "extensions": {}, "trunks": {}, "trunk_reg": {}, "calls": 0}
         version = (info.get("system") or {}).get("version") or info.get(
             "build", {}
         ).get("version")
@@ -67,7 +72,7 @@ class PbxCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         except AriAuthError as err:
             raise ConfigEntryAuthFailed from err
         except AriConnectionError:
-            return {"connected": False, "version": version, "extensions": {}, "trunks": {}, "calls": 0}
+            return {"connected": False, "version": version, "extensions": {}, "trunks": {}, "trunk_reg": {}, "calls": 0}
         await self.async_sync_forward()
         await self.async_sync_dial()
         await self.async_sync_blocks()
@@ -86,13 +91,58 @@ class PbxCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 extensions[ext] = STATE_IN_CALL
             else:
                 extensions[ext] = STATE_IDLE
+        trunk_reg = await self._async_read_trunk_registrations(trunks)
         return {
             "connected": True,
             "version": version,
             "extensions": extensions,
             "trunks": trunks,
+            "trunk_reg": trunk_reg,
             "calls": len(channels),
         }
+
+    async def _async_read_trunk_registrations(
+        self, trunks: dict[str, bool]
+    ) -> dict[str, dict[str, str | None]]:
+        """Lies den echten Anmeldestatus je Anschluss (ab App 0.9.0)."""
+        result: dict[str, dict[str, str | None]] = {}
+        for name in trunks:
+            try:
+                status = await self.client.async_get_global(
+                    f"{TRUNK_REG_VARIABLE}{name}"
+                )
+                provider = await self.client.async_get_global(
+                    f"{TRUNK_PROVIDER_VARIABLE}{name}"
+                )
+            except AriAuthError:
+                raise
+            except AriConnectionError:
+                status, provider = None, None
+            if status in ("", "Unknown"):
+                status = None
+            result[name] = {"status": status, "provider": provider or None}
+            self._last_provider[name] = provider or None
+            self._notify_trunk(name, status)
+        return result
+
+    def _notify_trunk(self, name: str, status: str | None) -> None:
+        """Melde eine abgelehnte Anmeldung einmal und räume die Meldung wieder weg."""
+        notification_id = f"{DOMAIN}_trunk_{name}"
+        if status == "Rejected":
+            if notification_id in self._trunk_alerts:
+                return
+            self._trunk_alerts.add(notification_id)
+            provider = (self._last_provider or {}).get(name)
+            text = diagnose.hint(status, provider, self.hass.config.language)
+            persistent_notification.async_create(
+                self.hass,
+                f"Anschluss {name}: {text}",
+                title="SIP HomePBX",
+                notification_id=notification_id,
+            )
+        elif status == "Registered" and notification_id in self._trunk_alerts:
+            self._trunk_alerts.discard(notification_id)
+            persistent_notification.async_dismiss(self.hass, notification_id)
 
     async def async_sync_forward(self) -> None:
         """Bringe die Rufumleitung der Anlage auf den Stand in Home Assistant."""

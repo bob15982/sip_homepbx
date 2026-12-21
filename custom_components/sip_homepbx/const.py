@@ -20,6 +20,8 @@ STATE_IDLE = "idle"
 STATE_IN_CALL = "in_call"
 
 TRUNK_PREFIX = "trunk-"
+TRUNK_REG_VARIABLE = "HOMEPBX_REG_"
+TRUNK_PROVIDER_VARIABLE = "HOMEPBX_PROV_"
 
 EVENTS_APP = "homepbx"
 CONF_NOTIFY_SERVICE = "notify_service"  # alt (0.5.0), einzelner Dienst
