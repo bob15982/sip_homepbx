@@ -102,7 +102,8 @@
           "trunk_provider": "Anschluss einrichten oder ändern",
           "trunk_remove": "Anschluss entfernen",
           "ext_data": "Nebenstelle einrichten oder ändern",
-          "ext_remove": "Nebenstelle entfernen"
+          "ext_remove": "Nebenstelle entfernen",
+          "debug": "SIP-Protokoll (Fehlersuche)"
         }
       },
       "notify": {
@@ -169,6 +170,13 @@
         "description": "Die Nebenstelle wird aus der App gelöscht und die App neu gestartet.",
         "data": {
           "name": "Nebenstelle"
+        }
+      },
+      "debug": {
+        "title": "SIP-Protokoll",
+        "description": "Zeigt in der Protokoll-Ansicht der App jedes SIP-Paket. Nützlich bei Anmeldeproblemen, im Alltag aus. Die App startet nach dem Umschalten kurz neu.",
+        "data": {
+          "sip_debug": "SIP-Protokoll einschalten"
         }
       }
     },

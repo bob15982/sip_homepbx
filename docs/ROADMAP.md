@@ -70,4 +70,4 @@ Stand: 20.12.2026. Alles hier wurde Schritt für Schritt abgestimmt.
 - Als Nächstes aus der App in die Integration verlegen: Nebenstellen, Anschlüsse, SIP-Protokoll.
 - Weg dahin: Die Integration legt die Einstellungen in der Anlage ab, die App liest sie und lädt die Konfiguration neu.
 - Die App behält nur, was sie zum Starten braucht (ARI-Zugang, Ports).
-- Anschlüsse einrichten, ändern und entfernen über das Konfigurieren-Menü der Integration (0.10.0, schreibt die App-Optionen über den Supervisor). Nebenstellen ebenfalls (0.11.0). Noch offen: SIP-Protokoll.
+- Anschlüsse einrichten, ändern und entfernen über das Konfigurieren-Menü der Integration (0.10.0, schreibt die App-Optionen über den Supervisor). Nebenstellen ebenfalls (0.11.0). SIP-Protokoll ebenfalls (0.12.0).

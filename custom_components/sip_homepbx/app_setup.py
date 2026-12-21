@@ -154,3 +154,29 @@ async def async_remove_extension(hass: HomeAssistant, name: str) -> None:
     except Exception as err:  # noqa: BLE001
         _LOGGER.warning("Nebenstelle konnte nicht entfernt werden: %s", err)
         raise AppSetupError("save_failed") from err
+
+
+async def async_get_debug(hass: HomeAssistant) -> bool:
+    """Lies, ob das SIP-Protokoll der App an ist."""
+    manager = await _manager(hass)
+    try:
+        info = await manager.async_get_addon_info()
+    except Exception as err:  # noqa: BLE001
+        raise AppSetupError("app_unreachable") from err
+    return bool((info.options or {}).get("sip_debug"))
+
+
+async def async_set_debug(hass: HomeAssistant, enabled: bool) -> None:
+    """Schalte das SIP-Protokoll der App um und starte sie neu."""
+    manager = await _manager(hass)
+    try:
+        info = await manager.async_get_addon_info()
+        options = dict(info.options or {})
+        if bool(options.get("sip_debug")) == enabled:
+            return
+        options["sip_debug"] = enabled
+        await manager.async_set_addon_options(options)
+        await manager.async_restart_addon()
+    except Exception as err:  # noqa: BLE001
+        _LOGGER.warning("SIP-Protokoll konnte nicht umgestellt werden: %s", err)
+        raise AppSetupError("save_failed") from err

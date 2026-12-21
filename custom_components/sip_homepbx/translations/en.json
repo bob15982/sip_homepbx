@@ -102,7 +102,8 @@
           "trunk_provider": "Set up or change a line",
           "trunk_remove": "Remove a line",
           "ext_data": "Set up or change an extension",
-          "ext_remove": "Remove an extension"
+          "ext_remove": "Remove an extension",
+          "debug": "SIP log (troubleshooting)"
         }
       },
       "notify": {
@@ -169,6 +170,13 @@
         "description": "The extension is deleted from the app and the app restarts.",
         "data": {
           "name": "Extension"
+        }
+      },
+      "debug": {
+        "title": "SIP log",
+        "description": "Shows every SIP packet in the app log. Useful for registration problems, off in daily use. The app restarts briefly after switching.",
+        "data": {
+          "sip_debug": "Turn SIP log on"
         }
       }
     },

@@ -32,12 +32,14 @@ from homeassistant.helpers.selector import (
 
 from .app_setup import (
     AppSetupError,
+    async_get_debug,
     async_get_extensions,
     async_get_trunks,
     async_remove_extension,
     async_remove_trunk,
     async_save_extension,
     async_save_trunk,
+    async_set_debug,
 )
 from .api import AriAuthError, AriClient, AriConnectionError
 from .const import (
@@ -72,7 +74,7 @@ class SipHomePbxOptionsFlow(OptionsFlowWithReload):
         """Menü: Meldungen, Anschluss einrichten, Anschluss entfernen."""
         return self.async_show_menu(
             step_id="init",
-            menu_options=["notify", "ext_data", "ext_remove", "trunk_provider", "trunk_remove"],
+            menu_options=["notify", "ext_data", "ext_remove", "trunk_provider", "trunk_remove", "debug"],
         )
 
     async def async_step_trunk_provider(
@@ -231,6 +233,28 @@ class SipHomePbxOptionsFlow(OptionsFlowWithReload):
                     )
                 }
             ),
+        )
+
+    async def async_step_debug(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """SIP-Protokoll (Fehlersuche) der App ein- oder ausschalten."""
+        errors: dict[str, str] = {}
+        try:
+            current = await async_get_debug(self.hass)
+        except AppSetupError as err:
+            return self.async_abort(reason=str(err))
+        if user_input is not None:
+            try:
+                await async_set_debug(self.hass, bool(user_input["sip_debug"]))
+            except AppSetupError as err:
+                errors["base"] = str(err)
+            else:
+                return self.async_create_entry(data=dict(self.config_entry.options))
+        return self.async_show_form(
+            step_id="debug",
+            data_schema=vol.Schema({vol.Required("sip_debug", default=current): bool}),
+            errors=errors,
         )
 
     async def async_step_notify(

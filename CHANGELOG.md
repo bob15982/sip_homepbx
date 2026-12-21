@@ -1,5 +1,8 @@
 # Änderungen
 
+## 0.12.0
+- Neu: Das SIP-Protokoll (Fehlersuche) lässt sich im Menü unter Konfigurieren ein- und ausschalten. Die App startet danach kurz neu. Damit ist die ganze Einrichtung in der Integration möglich; die App muss nur noch für das Protokoll-Lesen geöffnet werden.
+
 ## 0.11.0
 - Neu: Nebenstellen lassen sich jetzt ebenfalls in der Integration einrichten. Im Menü unter Konfigurieren gibt es „Nebenstelle einrichten oder ändern" und „Nebenstelle entfernen". Nummer, Bezeichnung und Passwort werden in der App gespeichert, die App startet danach kurz neu.
 - Lässt du das Passwort leer, bleibt das bisherige erhalten; gibt es keines, erzeugt die App eines.
