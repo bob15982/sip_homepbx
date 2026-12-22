@@ -42,6 +42,7 @@ Stand: 21.12.2026 (Integration 0.16.0, App 0.10.1). Alles hier wurde Schritt fü
 4. QR-Code für das Handy-Setup (Diana): gebaut in 0.17.0, Auswahl per Pop-up im Dashboard, QR nach Neuanlage und Download in 0.18.0 (Linphone-Fernkonfiguration, nur Heimnetz), Test steht aus.
 5. Telefonbuch und Anrufername, Anrufbeantworter.
 6. Rufumleitung: klappt technisch nur mit zwei Leitungen beim Anbieter (Test 22.12.2026, Deutsche Glasfaser mit einer Leitung: "Besetzt"). Siehe docs/RUFUMLEITUNG.md. Mit zwei Leitungen erneut testen.
+7. Idee (22.12.2026): Telefonieren per WebRTC direkt im HA-Dashboard (SIP-Karte, z. B. SIP Core, im Browser oder in der Companion-App), ohne extra SIP-App. Nötig: HA per gültigem HTTPS von außen erreichbar, WSS-Zugang in Asterisk (Zertifikat, Port im Internet), Absicherung. Grenze: Klingeln nur bei offener Seite (kein Push im Hintergrund), deshalb nur Ergänzung für gelegentliche Anrufe unterwegs, kein Ersatz für Linphone mit Push (Punkt 3).
 
 ## Technische Schulden
 
