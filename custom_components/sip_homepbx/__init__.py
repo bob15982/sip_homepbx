@@ -19,6 +19,7 @@ from .calls import CallTracker
 from .const import DOMAIN, EVENT_CALL, EVENTS_APP, PLATFORMS
 from .coordinator import PbxCoordinator
 from .notifier import async_notify_call
+from .provision import ProvisionStore, ProvisionView
 from .watcher import ExtensionWatcher
 
 _LOGGER = logging.getLogger(__name__)
@@ -54,6 +55,8 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
             ) from err
 
     hass.services.async_register(DOMAIN, SERVICE_ADD_EXTENSION, add_extension)
+    hass.data.setdefault(DOMAIN, {})["provision"] = ProvisionStore()
+    hass.http.register_view(ProvisionView())
     return True
 
 

@@ -99,6 +99,16 @@
       "forward_after": {
         "name": "Rufumleitung Wartezeit"
       }
+    },
+    "button": {
+      "phone_setup": {
+        "name": "Handy einrichten (QR)"
+      }
+    },
+    "image": {
+      "setup_qr": {
+        "name": "Handy-Einrichtung (QR-Code)"
+      }
     }
   },
   "options": {
@@ -238,6 +248,15 @@
     },
     "save_failed": {
       "message": "Die App ließ sich nicht einstellen."
+    },
+    "extension_missing": {
+      "message": "Diese Nebenstelle gibt es nicht."
+    },
+    "extension_password_missing": {
+      "message": "Für diese Nebenstelle ist kein Passwort hinterlegt. Lege sie im Dashboard neu mit Passwort an."
+    },
+    "no_internal_url": {
+      "message": "Die interne Adresse von Home Assistant ist nicht eingestellt (Einstellungen, System, Netzwerk)."
     }
   },
   "selector": {

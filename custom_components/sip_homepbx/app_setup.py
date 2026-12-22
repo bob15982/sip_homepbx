@@ -180,3 +180,27 @@ async def async_set_debug(hass: HomeAssistant, enabled: bool) -> None:
     except Exception as err:  # noqa: BLE001
         _LOGGER.warning("SIP-Protokoll konnte nicht umgestellt werden: %s", err)
         raise AppSetupError("save_failed") from err
+
+
+async def async_get_extension_login(hass: HomeAssistant, name: str) -> dict[str, Any]:
+    """Lies Zugangsdaten einer Nebenstelle für die Handy-Einrichtung (nur im Speicher nutzen)."""
+    manager = await _manager(hass)
+    try:
+        info = await manager.async_get_addon_info()
+    except Exception as err:  # noqa: BLE001
+        raise AppSetupError("app_unreachable") from err
+    options = info.options or {}
+    ext = next(
+        (e for e in options.get("extensions") or [] if str(e.get("name")) == name),
+        None,
+    )
+    if ext is None:
+        raise AppSetupError("extension_missing")
+    if not ext.get("password"):
+        raise AppSetupError("extension_password_missing")
+    return {
+        "name": str(ext["name"]),
+        "label": str(ext.get("label") or ""),
+        "password": str(ext["password"]),
+        "sip_port": int(options.get("sip_port") or 5060),
+    }

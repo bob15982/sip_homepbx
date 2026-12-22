@@ -99,6 +99,16 @@
       "forward_after": {
         "name": "Call forwarding wait time"
       }
+    },
+    "button": {
+      "phone_setup": {
+        "name": "Set up phone (QR)"
+      }
+    },
+    "image": {
+      "setup_qr": {
+        "name": "Phone setup (QR code)"
+      }
     }
   },
   "options": {
@@ -238,6 +248,15 @@
     },
     "save_failed": {
       "message": "The app could not be configured."
+    },
+    "extension_missing": {
+      "message": "This extension does not exist."
+    },
+    "extension_password_missing": {
+      "message": "This extension has no password stored. Create it again with a password."
+    },
+    "no_internal_url": {
+      "message": "The internal Home Assistant URL is not set (Settings, System, Network)."
     }
   },
   "selector": {
