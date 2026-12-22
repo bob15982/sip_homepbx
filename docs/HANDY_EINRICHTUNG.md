@@ -16,7 +16,7 @@ Im Fenster die Gültigkeit "24 Stunden" wählen. Unter dem QR-Code gibt es dann 
 
 ## Sicherheit
 
-- Der QR-Code enthält einen Link mit einmaligem Schlüssel. Er gilt 10 Minuten (oder 24 Stunden, wenn du das wählst) und höchstens dreimal.
+- Der QR-Code enthält einen Link mit einmaligem Schlüssel. Er gilt 10 Minuten (oder 24 Stunden, wenn du das wählst) und lässt sich nur einmal einlösen: danach verfällt er sofort. Für einen neuen Versuch oder ein weiteres Handy einfach einen neuen QR-Code erzeugen.
 - Über den Link werden Nebenstelle und Passwort übertragen. Zeige den QR-Code deshalb nur auf dem Gerät, das du einrichten willst.
 - Die Übertragung läuft unverschlüsselt im Heimnetz (HTTP). Mache das nicht in fremden WLANs.
 

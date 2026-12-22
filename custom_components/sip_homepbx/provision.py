@@ -23,7 +23,7 @@ from .const import DOMAIN
 
 VALID_SECONDS = 600
 VALIDITY = {"10m": 600, "24h": 86400}
-MAX_FETCHES = 3
+MAX_FETCHES = 1
 VIEW_PATH = "/api/sip_homepbx/provision"
 
 
@@ -74,7 +74,11 @@ class ProvisionStore:
         ):
             return None
         self.fetches += 1
-        return self.ext
+        ext = self.ext
+        if self.fetches >= MAX_FETCHES:
+            # Einmal eingelöst: der QR-Code verfällt sofort.
+            self.clear()
+        return ext
 
 
 def internal_base_url(hass: HomeAssistant) -> str:

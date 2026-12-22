@@ -1,9 +1,12 @@
 # Änderungen
 
+## 0.18.1
+- Geändert: Ein QR-Code ist nur noch einmal nutzbar. Sobald Linphone die Einrichtung abgerufen hat, verfällt er sofort und verschwindet aus dem Dashboard. Für weitere Handys oder einen neuen Versuch einfach einen neuen QR-Code erzeugen.
+
 ## 0.18.0
 - Neu: QR-Code zum Handy-Einrichten direkt im Dashboard. Statt über die Integration: Kachel antippen, im Fenster die Nebenstelle auswählen, der QR-Code erscheint im Dashboard.
 - Neu: Nach dem Anlegen einer Nebenstelle über den Wizard wird der QR-Code gleich angezeigt.
-- Neu: QR-Code als Bild (PNG) herunterladbar. Zum Speichern und späteren Nutzen gibt es die Gültigkeit "24 Stunden" (sonst 10 Minuten). Der Link ist weiter nur im Heimnetz erreichbar und höchstens dreimal nutzbar.
+- Neu: QR-Code als Bild (PNG) herunterladbar. Zum Speichern und späteren Nutzen gibt es die Gültigkeit "24 Stunden" (sonst 10 Minuten). Der Link ist weiter nur im Heimnetz erreichbar (ab 0.18.1 nur einmal nutzbar).
 - Neue Dienste: `sip_homepbx.create_qr` (Nebenstelle und Gültigkeit) und `sip_homepbx.clear_qr` (QR-Code sofort ausblenden). Der Dienst `add_extension` hat die Option `show_qr`.
 
 ## 0.17.1
