@@ -9,6 +9,8 @@
 - Einrichtung über die Oberfläche (Config Flow), Deutsch und Englisch
 - Verbindung zu einer Asterisk-Anlage über ARI
 - Sensor "Verbunden" zeigt, ob die Anlage erreichbar ist
+- Nebenstellen, Rufumleitung, Sperren, Rufnummer unterdrücken, Anrufliste, Meldungen bei Anrufen
+- Fernwahl per PIN: [Anleitung](docs/FERNWAHL.md)
 
 ## Installation
 
