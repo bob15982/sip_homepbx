@@ -1,5 +1,8 @@
 # Änderungen
 
+## 0.17.1
+- Technisch: Prüfung der Integration (hassfest) wieder grün: Manifest sortiert, Konfigurationsschema ergänzt. Keine Änderung der Funktion.
+
 ## 0.17.0
 - Neu: Handy einrichten per QR-Code. Zu jeder Nebenstelle gibt es einen Knopf "Handy einrichten (QR)" und ein Bild "Handy-Einrichtung (QR-Code)". Beim Drücken erscheint für 10 Minuten ein QR-Code, den Linphone über "Fernkonfiguration abrufen" einliest (Nebenstelle und Passwort werden übernommen). Der Link ist nur im Heimnetz erreichbar und höchstens dreimal nutzbar. Anleitung: docs/HANDY_EINRICHTUNG.md.
 - Enthält auch die Namensänderung aus 0.16.3 (Fernwahl erlaubte Nummern: mehrere mit Komma trennen).
