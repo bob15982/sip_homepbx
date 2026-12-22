@@ -68,11 +68,16 @@ async def async_notify_call(
 
     entities = entry.options.get(CONF_NOTIFY_ENTITIES) or []
     if entities and kind in ("incoming", "missed"):
+        # Alexa liest nur den Text vor, nicht den Titel: ganzen Satz sprechen
+        if who == "Unbekannt":
+            spoken_text = f"{title} von einer unbekannten Nummer"
+        else:
+            spoken_text = f"{title} von {who}"
         try:
             await hass.services.async_call(
                 "notify",
                 "send_message",
-                {"entity_id": entities, "title": title, "message": who},
+                {"entity_id": entities, "title": title, "message": spoken_text},
                 blocking=False,
             )
         except HomeAssistantError as err:

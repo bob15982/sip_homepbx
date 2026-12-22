@@ -1,5 +1,8 @@
 # Änderungen
 
+## 0.16.2
+- Behoben: Alexa sagte bei einem Anruf nur "Unbekannt" oder den Namen. Geräte mit Meldungs-Entität bekommen jetzt einen ganzen Satz, zum Beispiel "Eingehender Anruf von Max" oder "Eingehender Anruf von einer unbekannten Nummer".
+
 ## 0.16.1
 - Behoben: Bei einem ausgehenden Anruf meldete die Integration fälschlich einen eingehenden Anruf (Alexa sagte die gewählte Nummer an, Handys bekamen eine Meldung). Eingehende Anrufe werden jetzt daran erkannt, dass ein Anruf vom Anschluss bei einer Nebenstelle klingelt.
 - Bei Fernwahl kommt die Meldung erst, wenn nach der PIN die Telefone im Haus klingeln.
