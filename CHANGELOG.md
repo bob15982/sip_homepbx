@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.16.1
+- Behoben: Bei einem ausgehenden Anruf meldete die Integration fälschlich einen eingehenden Anruf (Alexa sagte die gewählte Nummer an, Handys bekamen eine Meldung). Eingehende Anrufe werden jetzt daran erkannt, dass ein Anruf vom Anschluss bei einer Nebenstelle klingelt.
+- Bei Fernwahl kommt die Meldung erst, wenn nach der PIN die Telefone im Haus klingeln.
+
 ## 0.16.0
 - Neu: Anrufliste. Die Integration merkt sich die letzten 50 Anrufe (eingehend, ausgehend, intern, verpasst) mit Uhrzeit, Nummer, Nebenstelle und Dauer, auch nach einem Neustart. Sie steht im Sensor „Anrufliste" (Attribut `anrufe`) und lässt sich im Dashboard anzeigen.
 - Unterdrückte Nummern erscheinen als „Unbekannt". Anrufe über Fernwahl und Rufumleitung stehen als ausgehend mit Nebenstelle „Fernwahl" beziehungsweise „→ Zielnummer".
