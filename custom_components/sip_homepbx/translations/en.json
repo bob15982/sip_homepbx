@@ -257,6 +257,9 @@
     },
     "no_internal_url": {
       "message": "The internal Home Assistant URL is not set (Settings, System, Network)."
+    },
+    "confirm_missing": {
+      "message": "Please confirm the deletion."
     }
   },
   "selector": {
@@ -317,6 +320,24 @@
     "clear_qr": {
       "name": "Hide QR code",
       "description": "Ends the setup link immediately."
+    },
+    "remove_extension": {
+      "name": "Delete extension",
+      "description": "Removes the extension from the app and restarts it.",
+      "fields": {
+        "entity_id": {
+          "name": "Extension",
+          "description": "The \"Set up phone\" button of the extension."
+        },
+        "extension": {
+          "name": "Number",
+          "description": "Alternatively the number of the extension."
+        },
+        "confirm": {
+          "name": "Confirm deletion",
+          "description": "Must be on, otherwise nothing is deleted."
+        }
+      }
     }
   }
 }

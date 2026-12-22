@@ -16,7 +16,7 @@ from homeassistant.helpers.typing import ConfigType
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .api import AriClient
-from .app_setup import AppSetupError, async_save_extension
+from .app_setup import AppSetupError, async_remove_extension, async_save_extension
 from .calls import CallTracker
 from .const import DOMAIN, EVENT_CALL, EVENTS_APP, PLATFORMS
 from .coordinator import PbxCoordinator
@@ -32,6 +32,7 @@ type PbxConfigEntry = ConfigEntry[PbxCoordinator]
 SERVICE_ADD_EXTENSION = "add_extension"
 SERVICE_CREATE_QR = "create_qr"
 SERVICE_CLEAR_QR = "clear_qr"
+SERVICE_REMOVE_EXTENSION = "remove_extension"
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
@@ -66,7 +67,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
             except ServiceValidationError as err:
                 _LOGGER.debug("QR-Code nach dem Anlegen nicht erzeugt: %s", err)
 
-    async def create_qr(call: ServiceCall) -> None:
+    def _extension_from_call(call: ServiceCall) -> str:
         ext = str(call.data.get("extension", "")).strip()
         entity_id = call.data.get("entity_id")
         if not ext and entity_id:
@@ -78,7 +79,28 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
             raise ServiceValidationError(
                 translation_domain=DOMAIN, translation_key="invalid_extension"
             )
-        await async_create_qr(hass, ext, str(call.data.get("validity") or "10m"))
+        return ext
+
+    async def create_qr(call: ServiceCall) -> None:
+        await async_create_qr(
+            hass, _extension_from_call(call), str(call.data.get("validity") or "10m")
+        )
+
+    async def remove_extension(call: ServiceCall) -> None:
+        ext = _extension_from_call(call)
+        if call.data.get("confirm") is not True:
+            raise ServiceValidationError(
+                translation_domain=DOMAIN, translation_key="confirm_missing"
+            )
+        try:
+            await async_remove_extension(hass, ext)
+        except AppSetupError as err:
+            raise ServiceValidationError(
+                translation_domain=DOMAIN, translation_key=str(err)
+            ) from err
+        store = hass.data[DOMAIN]["provision"]
+        if store.ext == ext:
+            store.clear()
 
     async def clear_qr(call: ServiceCall) -> None:
         hass.data[DOMAIN]["provision"].clear()
@@ -86,6 +108,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     hass.services.async_register(DOMAIN, SERVICE_ADD_EXTENSION, add_extension)
     hass.services.async_register(DOMAIN, SERVICE_CREATE_QR, create_qr)
     hass.services.async_register(DOMAIN, SERVICE_CLEAR_QR, clear_qr)
+    hass.services.async_register(DOMAIN, SERVICE_REMOVE_EXTENSION, remove_extension)
     hass.data.setdefault(DOMAIN, {})["provision"] = ProvisionStore()
     hass.http.register_view(ProvisionView())
     return True
@@ -141,14 +164,17 @@ async def async_unload_entry(hass: HomeAssistant, entry: PbxConfigEntry) -> bool
 async def async_remove_config_entry_device(
     hass: HomeAssistant, entry: PbxConfigEntry, device_entry: Any
 ) -> bool:
-    """Alte Geräte (z. B. früherer Anschluss als Nebenstelle) dürfen entfernt werden."""
-    data = entry.runtime_data.data if entry.runtime_data else None
-    active = set(data["extensions"]) if data else set()
+    """Gerät entfernen: Eine Nebenstelle wird dabei auch aus der App gelöscht."""
     for domain, ident in device_entry.identifiers:
         if domain != DOMAIN:
             continue
         if ident == entry.entry_id or ident.startswith(f"{entry.entry_id}_trunk_"):
             return False
-        if ident.removeprefix(f"{entry.entry_id}_") in active:
-            return False
+        ext = ident.removeprefix(f"{entry.entry_id}_")
+        data = entry.runtime_data.data if entry.runtime_data else None
+        if data and ext in data["extensions"]:
+            try:
+                await async_remove_extension(hass, ext)
+            except AppSetupError:
+                return False
     return True

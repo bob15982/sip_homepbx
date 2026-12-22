@@ -257,6 +257,9 @@
     },
     "no_internal_url": {
       "message": "Die interne Adresse von Home Assistant ist nicht eingestellt (Einstellungen, System, Netzwerk)."
+    },
+    "confirm_missing": {
+      "message": "Bitte das Löschen bestätigen."
     }
   },
   "selector": {
@@ -317,6 +320,24 @@
     "clear_qr": {
       "name": "QR-Code ausblenden",
       "description": "Beendet den Einrichtungs-Link sofort."
+    },
+    "remove_extension": {
+      "name": "Nebenstelle löschen",
+      "description": "Entfernt die Nebenstelle aus der App und startet sie neu.",
+      "fields": {
+        "entity_id": {
+          "name": "Nebenstelle",
+          "description": "Der Knopf \"Handy einrichten\" der Nebenstelle."
+        },
+        "extension": {
+          "name": "Nummer",
+          "description": "Alternativ die Nummer der Nebenstelle."
+        },
+        "confirm": {
+          "name": "Löschen bestätigen",
+          "description": "Muss eingeschaltet sein, sonst wird nichts gelöscht."
+        }
+      }
     }
   }
 }

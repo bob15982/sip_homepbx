@@ -38,3 +38,18 @@ create_qr:
             - value: 24h
               label: 24 Stunden (zum Speichern)
 clear_qr:
+remove_extension:
+  fields:
+    entity_id:
+      selector:
+        entity:
+          integration: sip_homepbx
+          domain: button
+    extension:
+      example: "60"
+      selector:
+        text:
+    confirm:
+      default: false
+      selector:
+        boolean:

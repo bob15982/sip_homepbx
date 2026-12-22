@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.19.0
+- Neu: Nebenstelle löschen direkt im Telefon-Dashboard (Kachel "Nebenstelle löschen", mit Bestätigung). Sie wird aus der App entfernt, die App startet neu.
+- Geändert: "Gerät entfernen" bei einer Nebenstelle in der Integration löscht sie jetzt auch aus der App. Vorher wurde das abgelehnt ("rejected by integration"), solange die Nebenstelle in der App stand. Der Anschluss und die Anlage selbst lassen sich weiter nicht so entfernen.
+- Neuer Dienst `sip_homepbx.remove_extension` (Nebenstelle und `confirm: true`).
+
 ## 0.18.1
 - Geändert: Ein QR-Code ist nur noch einmal nutzbar. Sobald Linphone die Einrichtung abgerufen hat, verfällt er sofort und verschwindet aus dem Dashboard. Für weitere Handys oder einen neuen Versuch einfach einen neuen QR-Code erzeugen.
 
