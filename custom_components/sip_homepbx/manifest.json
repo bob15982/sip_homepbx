@@ -8,6 +8,9 @@
     "@bob15982"
   ],
   "config_flow": true,
+  "dependencies": [
+    "http"
+  ],
   "documentation": "https://github.com/bob15982/sip_homepbx",
   "integration_type": "service",
   "iot_class": "local_polling",
@@ -15,8 +18,5 @@
   "requirements": [
     "segno==1.6.1"
   ],
-  "version": "0.17.0",
-  "dependencies": [
-    "http"
-  ]
+  "version": "0.17.0"
 }
