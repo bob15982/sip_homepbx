@@ -92,7 +92,7 @@
         "name": "Fernwahl PIN"
       },
       "dial_numbers": {
-        "name": "Fernwahl erlaubte Nummern"
+        "name": "Fernwahl erlaubte Nummern (mehrere mit Komma trennen)"
       }
     },
     "number": {

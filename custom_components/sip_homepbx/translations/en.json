@@ -92,7 +92,7 @@
         "name": "Remote dialing PIN"
       },
       "dial_numbers": {
-        "name": "Remote dialing allowed numbers"
+        "name": "Remote dialing allowed numbers (separate several with commas)"
       }
     },
     "number": {

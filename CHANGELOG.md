@@ -1,5 +1,8 @@
 # Änderungen
 
+## 0.16.3
+- Der Name des Felds für die erlaubten Fernwahl-Nummern sagt jetzt, dass mehrere Nummern mit Komma getrennt eingetragen werden können.
+
 ## 0.16.2
 - Behoben: Alexa sagte bei einem Anruf nur "Unbekannt" oder den Namen. Geräte mit Meldungs-Entität bekommen jetzt einen ganzen Satz, zum Beispiel "Eingehender Anruf von Max" oder "Eingehender Anruf von einer unbekannten Nummer".
 
