@@ -1,5 +1,8 @@
 # Änderungen
 
+## 0.19.1
+- Behoben: "Nebenstelle löschen" im Dashboard entfernt jetzt auch das Gerät und alle Entitäten der Nebenstelle in Home Assistant. Vorher blieben sie als "nicht verfügbar" stehen.
+
 ## 0.19.0
 - Neu: Nebenstelle löschen direkt im Telefon-Dashboard (Kachel "Nebenstelle löschen", mit Bestätigung). Sie wird aus der App entfernt, die App startet neu.
 - Geändert: "Gerät entfernen" bei einer Nebenstelle in der Integration löscht sie jetzt auch aus der App. Vorher wurde das abgelehnt ("rejected by integration"), solange die Nebenstelle in der App stand. Der Anschluss und die Anlage selbst lassen sich weiter nicht so entfernen.

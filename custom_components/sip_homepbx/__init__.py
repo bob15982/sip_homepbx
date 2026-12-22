@@ -11,6 +11,7 @@ from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_PORT, CONF_USERNA
 from homeassistant.core import HomeAssistant, ServiceCall
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.typing import ConfigType
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
@@ -101,6 +102,16 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         store = hass.data[DOMAIN]["provision"]
         if store.ext == ext:
             store.clear()
+        # Gerät samt Entitäten in Home Assistant mit entfernen.
+        devices = dr.async_get(hass)
+        for entry in hass.config_entries.async_entries(DOMAIN):
+            device = devices.async_get_device(
+                identifiers={(DOMAIN, f"{entry.entry_id}_{ext}")}
+            )
+            if device:
+                devices.async_update_device(
+                    device.id, remove_config_entry_id=entry.entry_id
+                )
 
     async def clear_qr(call: ServiceCall) -> None:
         hass.data[DOMAIN]["provision"].clear()
