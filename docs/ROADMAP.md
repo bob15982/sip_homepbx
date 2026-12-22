@@ -36,12 +36,12 @@ Stand: 21.12.2026 (Integration 0.16.0, App 0.10.1). Alles hier wurde Schritt fü
 
 ## Als Nächstes (Vorschlag)
 
-1. Live-Tests mit echten Anrufen: ausgehend vom DECT-Telefon (mit Freizeichen), Fernwahl, Rufumleitung, Anrufliste.
-2. Kürzere Anmeldezeit (Expiry) an den Endgeräten, damit die Telefone nach einem App-Neustart schneller wieder online sind.
+1. Live-Tests mit echten Anrufen: erledigt für ausgehend vom DECT-Telefon, Fernwahl, Anrufliste. Rufumleitung siehe Punkt 6.
+2. Kürzere Anmeldezeit (Expiry): erledigt (App 0.10.4, 5 Minuten).
 3. Fernzugriff mit Push für das Klingeln im Hintergrund (Hauptziel: Handys als Festnetz auch unterwegs).
 4. QR-Code für das Handy-Setup (Diana).
 5. Telefonbuch und Anrufername, Anrufbeantworter.
-6. Rufumleitung bei mehreren klingelnden Telefonen klären (alle klingeln lassen, dann umleiten?).
+6. Rufumleitung: klappt technisch nur mit zwei Leitungen beim Anbieter (Test 22.12.2026, Deutsche Glasfaser mit einer Leitung: "Besetzt"). Siehe docs/RUFUMLEITUNG.md. Mit zwei Leitungen erneut testen.
 
 ## Technische Schulden
 

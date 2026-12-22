@@ -11,6 +11,7 @@
 - Sensor "Verbunden" zeigt, ob die Anlage erreichbar ist
 - Nebenstellen, Rufumleitung, Sperren, Rufnummer unterdrücken, Anrufliste, Meldungen bei Anrufen
 - Fernwahl per PIN: [Anleitung](docs/FERNWAHL.md)
+- Rufumleitung: [Hinweise (braucht zwei Leitungen)](docs/RUFUMLEITUNG.md)
 
 ## Installation
 

@@ -2,6 +2,7 @@
 
 ## Dokumentation
 - Neu: Anleitung zur Fernwahl (docs/FERNWAHL.md), README ergänzt.
+- Neu: Hinweis zur Rufumleitung (docs/RUFUMLEITUNG.md): Sie braucht beim Anbieter zwei Leitungen, sonst meldet er "Besetzt".
 
 ## 0.16.3
 - Der Name des Felds für die erlaubten Fernwahl-Nummern sagt jetzt, dass mehrere Nummern mit Komma getrennt eingetragen werden können.
