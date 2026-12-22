@@ -12,16 +12,9 @@ from homeassistant.util import dt as dt_util
 
 from . import PbxConfigEntry
 from .const import DOMAIN
-from .provision import ProvisionStore, qr_svg
+from .provision import ProvisionStore, blank_png, qr_png
 
-BLANK = (
-    b'<svg xmlns="http://www.w3.org/2000/svg" width="240" height="240" viewBox="0 0 240 240">'
-    b'<rect width="240" height="240" fill="#ffffff"/>'
-    b'<text x="120" y="115" text-anchor="middle" font-family="sans-serif" font-size="16" fill="#555">'
-    b'Kein QR-Code aktiv</text>'
-    b'<text x="120" y="140" text-anchor="middle" font-family="sans-serif" font-size="13" fill="#555">'
-    b'Knopf "Handy einrichten" dr\xc3\xbccken</text></svg>'
-)
+BLANK = blank_png()
 
 
 async def async_setup_entry(
@@ -33,11 +26,11 @@ async def async_setup_entry(
 
 
 class SetupQrImage(ImageEntity):
-    """Zeigt den QR-Code, solange der Einrichtungs-Link gültig ist (10 Minuten)."""
+    """Zeigt den QR-Code, solange der Einrichtungs-Link gültig ist."""
 
     _attr_has_entity_name = True
     _attr_translation_key = "setup_qr"
-    _attr_content_type = "image/svg+xml"
+    _attr_content_type = "image/png"
     _attr_icon = "mdi:qrcode"
 
     def __init__(self, hass: HomeAssistant, entry: PbxConfigEntry) -> None:
@@ -72,12 +65,16 @@ class SetupQrImage(ImageEntity):
 
     @property
     def extra_state_attributes(self) -> dict[str, str | None]:
-        ext = self._store.ext if self._store.active else None
-        return {"nebenstelle": ext}
+        if not self._store.active:
+            return {"nebenstelle": None, "gueltig_bis": None}
+        return {
+            "nebenstelle": self._store.ext,
+            "gueltig_bis": dt_util.utc_from_timestamp(self._store.expires).isoformat(),
+        }
 
     async def async_image(self) -> bytes | None:
         if self._store.active and self._store.url:
-            return await self.hass.async_add_executor_job(qr_svg, self._store.url)
+            return await self.hass.async_add_executor_job(qr_png, self._store.url)
         return BLANK
 
     async def async_will_remove_from_hass(self) -> None:

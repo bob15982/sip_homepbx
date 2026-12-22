@@ -289,8 +289,34 @@
         "password": {
           "name": "Passwort",
           "description": "Mindestens 8 Zeichen. Leer: die App erzeugt eines."
+        },
+        "show_qr": {
+          "name": "QR-Code zeigen",
+          "description": "Danach gleich den QR-Code zum Einrichten des Handys zeigen."
         }
       }
+    },
+    "create_qr": {
+      "name": "QR-Code zum Handy-Einrichten erzeugen",
+      "description": "Zeigt einen QR-Code, den Linphone als Fernkonfiguration einliest.",
+      "fields": {
+        "entity_id": {
+          "name": "Nebenstelle",
+          "description": "Der Knopf \"Handy einrichten\" der Nebenstelle."
+        },
+        "extension": {
+          "name": "Nummer",
+          "description": "Alternativ die Nummer der Nebenstelle."
+        },
+        "validity": {
+          "name": "Gültigkeit",
+          "description": "10 Minuten zum direkten Einrichten, 24 Stunden zum Speichern und späteren Nutzen."
+        }
+      }
+    },
+    "clear_qr": {
+      "name": "QR-Code ausblenden",
+      "description": "Beendet den Einrichtungs-Link sofort."
     }
   }
 }

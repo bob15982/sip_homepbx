@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import io
 import secrets
+import struct
 import time
+import zlib
 from collections.abc import Callable
 from typing import Any
 from urllib.parse import urlparse
@@ -13,12 +15,14 @@ from xml.sax.saxutils import escape
 from aiohttp import web
 from homeassistant.components.http import HomeAssistantView
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers.network import NoURLAvailableError, get_url
 
 from .app_setup import AppSetupError, async_get_extension_login
 from .const import DOMAIN
 
 VALID_SECONDS = 600
+VALIDITY = {"10m": 600, "24h": 86400}
 MAX_FETCHES = 3
 VIEW_PATH = "/api/sip_homepbx/provision"
 
@@ -46,10 +50,10 @@ class ProvisionStore:
     def active(self) -> bool:
         return bool(self.token) and time.time() < self.expires
 
-    def create(self, ext: str, base_url: str) -> str:
+    def create(self, ext: str, base_url: str, seconds: int = VALID_SECONDS) -> str:
         self.token = secrets.token_urlsafe(24)
         self.ext = ext
-        self.expires = time.time() + VALID_SECONDS
+        self.expires = time.time() + seconds
         self.fetches = 0
         self.url = f"{base_url}{VIEW_PATH}/{self.token}"
         self._notify()
@@ -81,6 +85,19 @@ def internal_base_url(hass: HomeAssistant) -> str:
         raise AppSetupError("no_internal_url") from err
 
 
+async def async_create_qr(hass: HomeAssistant, ext: str, validity: str = "10m") -> None:
+    """Prüfe die Nebenstelle und erzeuge den Einrichtungs-Link (QR-Code)."""
+    try:
+        await async_get_extension_login(hass, ext)
+        base = internal_base_url(hass)
+    except AppSetupError as err:
+        raise ServiceValidationError(
+            translation_domain=DOMAIN, translation_key=str(err)
+        ) from err
+    seconds = VALIDITY.get(validity, VALID_SECONDS)
+    hass.data[DOMAIN]["provision"].create(ext, base, seconds)
+
+
 def build_xml(login: dict[str, Any], host: str) -> str:
     """Linphone-Konfiguration mit einem Konto für die Nebenstelle."""
     num = escape(login["name"])
@@ -109,15 +126,29 @@ def build_xml(login: dict[str, Any], host: str) -> str:
     )
 
 
-def qr_svg(text: str) -> bytes:
-    """QR-Code als SVG."""
+def qr_png(text: str) -> bytes:
+    """QR-Code als PNG (lässt sich überall speichern und teilen)."""
     import segno  # noqa: PLC0415
 
     out = io.BytesIO()
-    segno.make(text, error="m").save(
-        out, kind="svg", scale=8, border=2, dark="#000000", light="#ffffff"
-    )
+    segno.make(text, error="m").save(out, kind="png", scale=8, border=3)
     return out.getvalue()
+
+
+def blank_png(size: int = 64) -> bytes:
+    """Leeres weißes Bild für den Zustand ohne QR-Code."""
+
+    def chunk(kind: bytes, data: bytes) -> bytes:
+        body = kind + data
+        return struct.pack(">I", len(data)) + body + struct.pack(">I", zlib.crc32(body))
+
+    raw = b"".join(b"\x00" + b"\xff" * size for _ in range(size))
+    return (
+        b"\x89PNG\r\n\x1a\n"
+        + chunk(b"IHDR", struct.pack(">IIBBBBB", size, size, 8, 0, 0, 0, 0))
+        + chunk(b"IDAT", zlib.compress(raw))
+        + chunk(b"IEND", b"")
+    )
 
 
 class ProvisionView(HomeAssistantView):

@@ -289,8 +289,34 @@
         "password": {
           "name": "Password",
           "description": "At least 8 characters. Empty: the app creates one."
+        },
+        "show_qr": {
+          "name": "Show QR code",
+          "description": "Show the QR code for setting up the phone right after."
         }
       }
+    },
+    "create_qr": {
+      "name": "Create QR code for phone setup",
+      "description": "Shows a QR code that Linphone reads as remote configuration.",
+      "fields": {
+        "entity_id": {
+          "name": "Extension",
+          "description": "The \"Set up phone\" button of the extension."
+        },
+        "extension": {
+          "name": "Number",
+          "description": "Alternatively the number of the extension."
+        },
+        "validity": {
+          "name": "Validity",
+          "description": "10 minutes for immediate setup, 24 hours to save it and use it later."
+        }
+      }
+    },
+    "clear_qr": {
+      "name": "Hide QR code",
+      "description": "Ends the setup link immediately."
     }
   }
 }

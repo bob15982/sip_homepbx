@@ -13,3 +13,28 @@ add_extension:
       selector:
         text:
           type: password
+    show_qr:
+      default: true
+      selector:
+        boolean:
+create_qr:
+  fields:
+    entity_id:
+      selector:
+        entity:
+          integration: sip_homepbx
+          domain: button
+    extension:
+      example: "20"
+      selector:
+        text:
+    validity:
+      default: 10m
+      selector:
+        select:
+          options:
+            - value: 10m
+              label: 10 Minuten
+            - value: 24h
+              label: 24 Stunden (zum Speichern)
+clear_qr:

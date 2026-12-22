@@ -11,6 +11,7 @@ from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_PORT, CONF_USERNA
 from homeassistant.core import HomeAssistant, ServiceCall
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.typing import ConfigType
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
@@ -20,7 +21,7 @@ from .calls import CallTracker
 from .const import DOMAIN, EVENT_CALL, EVENTS_APP, PLATFORMS
 from .coordinator import PbxCoordinator
 from .notifier import async_notify_call
-from .provision import ProvisionStore, ProvisionView
+from .provision import ProvisionStore, ProvisionView, async_create_qr
 from .watcher import ExtensionWatcher
 
 _LOGGER = logging.getLogger(__name__)
@@ -29,6 +30,8 @@ type PbxConfigEntry = ConfigEntry[PbxCoordinator]
 
 
 SERVICE_ADD_EXTENSION = "add_extension"
+SERVICE_CREATE_QR = "create_qr"
+SERVICE_CLEAR_QR = "clear_qr"
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
@@ -56,8 +59,33 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
             raise ServiceValidationError(
                 translation_domain=DOMAIN, translation_key=str(err)
             ) from err
+        if call.data.get("show_qr", True):
+            # Neue Nebenstelle: gleich den QR-Code zum Einrichten des Handys zeigen.
+            try:
+                await async_create_qr(hass, number)
+            except ServiceValidationError as err:
+                _LOGGER.debug("QR-Code nach dem Anlegen nicht erzeugt: %s", err)
+
+    async def create_qr(call: ServiceCall) -> None:
+        ext = str(call.data.get("extension", "")).strip()
+        entity_id = call.data.get("entity_id")
+        if not ext and entity_id:
+            reg = er.async_get(hass).async_get(str(entity_id))
+            uid = reg.unique_id if reg and reg.platform == DOMAIN else ""
+            if uid.endswith("_phone_setup"):
+                ext = uid.removesuffix("_phone_setup").rsplit("_", 1)[-1]
+        if not re.fullmatch(r"[0-9]{2,6}", ext):
+            raise ServiceValidationError(
+                translation_domain=DOMAIN, translation_key="invalid_extension"
+            )
+        await async_create_qr(hass, ext, str(call.data.get("validity") or "10m"))
+
+    async def clear_qr(call: ServiceCall) -> None:
+        hass.data[DOMAIN]["provision"].clear()
 
     hass.services.async_register(DOMAIN, SERVICE_ADD_EXTENSION, add_extension)
+    hass.services.async_register(DOMAIN, SERVICE_CREATE_QR, create_qr)
+    hass.services.async_register(DOMAIN, SERVICE_CLEAR_QR, clear_qr)
     hass.data.setdefault(DOMAIN, {})["provision"] = ProvisionStore()
     hass.http.register_view(ProvisionView())
     return True

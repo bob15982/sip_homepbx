@@ -4,16 +4,14 @@ from __future__ import annotations
 
 from homeassistant.components.button import ButtonEntity
 from homeassistant.core import HomeAssistant, callback
-from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from . import PbxConfigEntry
-from .app_setup import AppSetupError, async_get_extension_login
 from .const import DOMAIN
 from .coordinator import PbxCoordinator
-from .provision import internal_base_url
+from .provision import async_create_qr
 
 
 async def async_setup_entry(
@@ -56,11 +54,4 @@ class SetupButton(CoordinatorEntity[PbxCoordinator], ButtonEntity):
         )
 
     async def async_press(self) -> None:
-        try:
-            await async_get_extension_login(self.hass, self._ext)
-            base = internal_base_url(self.hass)
-        except AppSetupError as err:
-            raise ServiceValidationError(
-                translation_domain=DOMAIN, translation_key=str(err)
-            ) from err
-        self.hass.data[DOMAIN]["provision"].create(self._ext, base)
+        await async_create_qr(self.hass, self._ext)
