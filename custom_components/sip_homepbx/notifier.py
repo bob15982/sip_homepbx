@@ -72,7 +72,7 @@ async def async_notify_call(
         if who == "Unbekannt":
             spoken_text = f"{title} von einer unbekannten Nummer"
         else:
-            spoken_text = f"{title} von {who}"
+            spoken_text = f"{title} von {call.get('name') or who}"
         try:
             await hass.services.async_call(
                 "notify",

@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.20.0
+- Neu: Telefonbuch. Zu einer Rufnummer lässt sich ein Name speichern (Dienste `sip_homepbx.phonebook_set` und `phonebook_remove`, im Dashboard als Kacheln). Die Schreibweise der Nummer ist egal: `0175 123`, `+49 175 123` und `0049175123` sind dieselbe Nummer.
+- Der Name erscheint bei eingehenden Anrufen (Meldung am Handy, Alexa, Lautsprecher-Ansage), in der Anrufliste und im Sensor Anrufliste (neues Feld `name`). Alexa und Lautsprecher sagen nur den Namen, nicht die Nummer. Ein Name im Telefonbuch geht dem vom Anbieter gelieferten Namen vor.
+- Neuer Sensor Telefonbuch (Anzahl der Kontakte, die Liste steht im Attribut `eintraege`). Höchstens 500 Kontakte.
+
 ## 0.19.1
 - Behoben: "Nebenstelle löschen" im Dashboard entfernt jetzt auch das Gerät und alle Entitäten der Nebenstelle in Home Assistant. Vorher blieben sie als "nicht verfügbar" stehen.
 

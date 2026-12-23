@@ -62,6 +62,9 @@
       },
       "call_log": {
         "name": "Anrufliste"
+      },
+      "phonebook": {
+        "name": "Telefonbuch"
       }
     },
     "switch": {
@@ -260,6 +263,15 @@
     },
     "confirm_missing": {
       "message": "Bitte das Löschen bestätigen."
+    },
+    "not_loaded": {
+      "message": "Die Telefonanlage ist nicht geladen."
+    },
+    "phonebook_invalid": {
+      "message": "Bitte einen Namen und eine Rufnummer mit 2 bis 20 Ziffern eingeben (höchstens 500 Kontakte)."
+    },
+    "phonebook_not_found": {
+      "message": "Diesen Kontakt gibt es nicht."
     }
   },
   "selector": {
@@ -336,6 +348,30 @@
         "confirm": {
           "name": "Löschen bestätigen",
           "description": "Muss eingeschaltet sein, sonst wird nichts gelöscht."
+        }
+      }
+    },
+    "phonebook_set": {
+      "name": "Telefonbuch: Kontakt speichern",
+      "description": "Speichert einen Namen zu einer Rufnummer. Gleiche Nummer: überschreibt den Namen.",
+      "fields": {
+        "name": {
+          "name": "Name",
+          "description": "Anzeigename, bis 40 Zeichen."
+        },
+        "number": {
+          "name": "Rufnummer",
+          "description": "In jeder Schreibweise, zum Beispiel 0175 1234567 oder +49 175 1234567."
+        }
+      }
+    },
+    "phonebook_remove": {
+      "name": "Telefonbuch: Kontakt löschen",
+      "description": "Löscht einen Kontakt nach Name oder Rufnummer.",
+      "fields": {
+        "name_or_number": {
+          "name": "Name oder Rufnummer",
+          "description": "Der genaue Name oder die Rufnummer des Kontakts."
         }
       }
     }

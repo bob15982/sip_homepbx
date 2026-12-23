@@ -53,3 +53,22 @@ remove_extension:
       default: false
       selector:
         boolean:
+phonebook_set:
+  fields:
+    name:
+      required: true
+      example: Diana
+      selector:
+        text:
+    number:
+      required: true
+      example: "0175 1234567"
+      selector:
+        text:
+phonebook_remove:
+  fields:
+    name_or_number:
+      required: true
+      example: Diana
+      selector:
+        text:

@@ -62,6 +62,9 @@
       },
       "call_log": {
         "name": "Call log"
+      },
+      "phonebook": {
+        "name": "Phonebook"
       }
     },
     "switch": {
@@ -260,6 +263,15 @@
     },
     "confirm_missing": {
       "message": "Please confirm the deletion."
+    },
+    "not_loaded": {
+      "message": "The phone system is not loaded."
+    },
+    "phonebook_invalid": {
+      "message": "Enter a name and a phone number with 2 to 20 digits (at most 500 contacts)."
+    },
+    "phonebook_not_found": {
+      "message": "This contact does not exist."
     }
   },
   "selector": {
@@ -336,6 +348,30 @@
         "confirm": {
           "name": "Confirm deletion",
           "description": "Must be on, otherwise nothing is deleted."
+        }
+      }
+    },
+    "phonebook_set": {
+      "name": "Phonebook: save contact",
+      "description": "Saves a name for a phone number. Same number: overwrites the name.",
+      "fields": {
+        "name": {
+          "name": "Name",
+          "description": "Display name, up to 40 characters."
+        },
+        "number": {
+          "name": "Phone number",
+          "description": "Any format, for example 0175 1234567 or +49 175 1234567."
+        }
+      }
+    },
+    "phonebook_remove": {
+      "name": "Phonebook: delete contact",
+      "description": "Deletes a contact by name or phone number.",
+      "fields": {
+        "name_or_number": {
+          "name": "Name or phone number",
+          "description": "The exact name or the phone number of the contact."
         }
       }
     }

@@ -29,6 +29,7 @@ async def async_setup_entry(
             ActiveCallsSensor(coordinator, entry),
             ExtensionsOfflineSensor(coordinator, entry),
             CallLogSensor(coordinator, entry),
+            PhonebookSensor(coordinator, entry),
         ]
     )
 
@@ -114,11 +115,40 @@ class CallLogSensor(CoordinatorEntity[PbxCoordinator], SensorEntity):
         if not entries:
             return "Keine Anrufe"
         last = entries[0]
-        return f"{last['richtung'].capitalize()}: {last['nummer']}"
+        who = self.coordinator.phonebook.name_for(last["nummer"]) or last["nummer"]
+        return f"{last['richtung'].capitalize()}: {who}"
 
     @property
     def extra_state_attributes(self) -> dict[str, list]:
-        return {"anrufe": self.coordinator.calllog.entries}
+        book = self.coordinator.phonebook
+        return {
+            "anrufe": [
+                {**e, "name": book.name_for(e["nummer"])}
+                for e in self.coordinator.calllog.entries
+            ]
+        }
+
+
+class PhonebookSensor(CoordinatorEntity[PbxCoordinator], SensorEntity):
+    """Telefonbuch: Zustand ist die Zahl der Einträge, die Einträge stehen im Attribut."""
+
+    _attr_has_entity_name = True
+    _attr_translation_key = "phonebook"
+    _attr_icon = "mdi:book-account"
+    _unrecorded_attributes = frozenset({"eintraege"})
+
+    def __init__(self, coordinator: PbxCoordinator, entry: PbxConfigEntry) -> None:
+        super().__init__(coordinator)
+        self._attr_unique_id = f"{entry.entry_id}_phonebook"
+        self._attr_device_info = DeviceInfo(identifiers={(DOMAIN, entry.entry_id)})
+
+    @property
+    def native_value(self) -> int:
+        return len(self.coordinator.phonebook.entries)
+
+    @property
+    def extra_state_attributes(self) -> dict[str, list]:
+        return {"eintraege": self.coordinator.phonebook.entries}
 
 
 class ExtensionStatusSensor(CoordinatorEntity[PbxCoordinator], SensorEntity):

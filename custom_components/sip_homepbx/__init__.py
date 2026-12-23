@@ -34,6 +34,8 @@ SERVICE_ADD_EXTENSION = "add_extension"
 SERVICE_CREATE_QR = "create_qr"
 SERVICE_CLEAR_QR = "clear_qr"
 SERVICE_REMOVE_EXTENSION = "remove_extension"
+SERVICE_PHONEBOOK_SET = "phonebook_set"
+SERVICE_PHONEBOOK_REMOVE = "phonebook_remove"
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
@@ -113,6 +115,28 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
                     device.id, remove_config_entry_id=entry.entry_id
                 )
 
+    def _phonebook():
+        for entry in hass.config_entries.async_entries(DOMAIN):
+            if entry.runtime_data:
+                return entry.runtime_data.phonebook
+        raise ServiceValidationError(
+            translation_domain=DOMAIN, translation_key="not_loaded"
+        )
+
+    async def phonebook_set(call: ServiceCall) -> None:
+        if not _phonebook().set(
+            str(call.data.get("name", "")), str(call.data.get("number", ""))
+        ):
+            raise ServiceValidationError(
+                translation_domain=DOMAIN, translation_key="phonebook_invalid"
+            )
+
+    async def phonebook_remove(call: ServiceCall) -> None:
+        if not _phonebook().remove(str(call.data.get("name_or_number", ""))):
+            raise ServiceValidationError(
+                translation_domain=DOMAIN, translation_key="phonebook_not_found"
+            )
+
     async def clear_qr(call: ServiceCall) -> None:
         hass.data[DOMAIN]["provision"].clear()
 
@@ -120,6 +144,8 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     hass.services.async_register(DOMAIN, SERVICE_CREATE_QR, create_qr)
     hass.services.async_register(DOMAIN, SERVICE_CLEAR_QR, clear_qr)
     hass.services.async_register(DOMAIN, SERVICE_REMOVE_EXTENSION, remove_extension)
+    hass.services.async_register(DOMAIN, SERVICE_PHONEBOOK_SET, phonebook_set)
+    hass.services.async_register(DOMAIN, SERVICE_PHONEBOOK_REMOVE, phonebook_remove)
     hass.data.setdefault(DOMAIN, {})["provision"] = ProvisionStore()
     hass.http.register_view(ProvisionView())
     return True
@@ -139,12 +165,16 @@ async def async_setup_entry(hass: HomeAssistant, entry: PbxConfigEntry) -> bool:
     await coordinator.dial.async_load()
     await coordinator.blocks.async_load()
     await coordinator.calllog.async_load()
+    await coordinator.phonebook.async_load()
     await coordinator.async_config_entry_first_refresh()
     entry.runtime_data = coordinator
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
 
     def on_call(kind: str, call: dict[str, Any]) -> None:
+        known = coordinator.phonebook.name_for(call.get("number"))
+        if known:
+            call["name"] = known
         hass.bus.async_fire(EVENT_CALL, {"type": kind, **call})
         hass.async_create_task(async_notify_call(hass, entry, kind, call))
 
