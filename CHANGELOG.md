@@ -1,5 +1,8 @@
 # Änderungen
 
+## 0.23.1
+- Telefon-Karte: Schalter beschriftet ("Nicht stören"), Knöpfe stehen in einer eigenen Zeile und werden auf schmalen Handys nicht mehr abgeschnitten, Löschen-Knopf lesbar.
+
 ## 0.23.0
 - Neu: Telefon-Karte für das Dashboard (`type: custom:sip-homepbx-card`). Ersetzt die vielen Kacheln und Pop-ups durch eine Karte mit vier Reitern: Übersicht (Nebenstellen mit Status, Nicht stören, Anrufen, Auflegen, QR-Code, Nebenstelle anlegen und löschen, Ansage sprechen), Anrufe (letzte Anrufe mit Zurückrufen, Kontakt speichern und Sperren, Telefonbuch, Sperrliste), Nachrichten (Anrufbeantworter, Abspielen im Browser, Löschen, Ansage) und Einstellungen (Rufumleitung, Fernwahl, Sperren, Absender).
 - Die Karte findet die Entitäten selbst, es ist keine Einrichtung und kein Browser Mod nötig. Sie wird von der Integration mitgeliefert und beim Start geladen.

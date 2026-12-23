@@ -32,7 +32,7 @@ from .provision import ProvisionStore, ProvisionView, async_create_qr
 from .voicemail import BASE_DIR, MESSAGES_DIR, VoicemailView, async_tts_to_wav
 from .watcher import ExtensionWatcher
 
-CARD_VERSION = "0.23.0"
+CARD_VERSION = "0.23.1"
 
 _LOGGER = logging.getLogger(__name__)
 

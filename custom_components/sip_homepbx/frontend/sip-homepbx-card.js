@@ -108,7 +108,7 @@ h3{margin:0 0 6px;font-size:.95rem;font-weight:500;color:var(--secondary-text-co
 .sec{background:var(--secondary-background-color);border-radius:12px;padding:8px 12px}
 .row{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--divider-color);min-height:36px}
 .row:last-child{border-bottom:0}
-.row .t{flex:1;min-width:0}.row .t b{font-weight:500}.row .t small{display:block;color:var(--secondary-text-color);overflow:hidden;text-overflow:ellipsis}
+.row.ext{flex-wrap:wrap}.acts{display:flex;flex-wrap:wrap;align-items:center;gap:8px;width:100%;padding-left:19px;box-sizing:border-box}.dnd{display:flex;align-items:center;gap:8px;margin-left:auto;font-size:.85rem}.row .t{flex:1;min-width:0}.row .t b{font-weight:500}.row .t small{display:block;color:var(--secondary-text-color);overflow:hidden;text-overflow:ellipsis}
 .empty{color:var(--secondary-text-color);padding:8px 0;font-size:.9rem}
 button{font:inherit;cursor:pointer;border:0;border-radius:8px;padding:8px 12px;background:var(--acc);color:#fff}
 button.ghost{background:transparent;color:var(--acc);border:1px solid var(--acc)}
@@ -186,13 +186,13 @@ audio{width:100%;margin-top:4px}
     for (const e of ex) {
       const cls = e.state === "idle" ? "ok" : e.state === "in_call" ? "call" : "bad";
       const word = { idle: "frei", in_call: "im Gespräch", offline: "offline" }[e.state] || e.state;
-      h += `<div class="row"><span class="dot ${cls}"></span><div class="t"><b>${esc(e.num)}</b> ${esc(e.label)}<small>${word}</small></div>
-${e.state === "in_call" ? `<button class="sm red" data-a="hangup" data-v="${esc(e.num)}">Auflegen</button>` : ""}
+      h += `<div class="row ext"><span class="dot ${cls}"></span><div class="t"><b>${esc(e.num)}</b> ${esc(e.label)}<small>${word}</small></div>
+<div class="acts">${e.state === "in_call" ? `<button class="sm red" data-a="hangup" data-v="${esc(e.num)}">Auflegen</button>` : ""}
 <button class="sm ghost" data-a="dial" data-v="${esc(e.num)}">Anrufen</button>
 ${e.qr ? `<button class="sm ghost" data-a="qr" data-v="${esc(e.num)}" title="Handy einrichten">QR</button>` : ""}
-${e.dnd ? `<label class="sw" title="Nicht stören"><input type="checkbox" data-a="toggle" data-id="${e.dnd}" ${this._st(e.dnd)?.state === "on" ? "checked" : ""}><i></i></label>` : ""}</div>`;
+${e.dnd ? `<label class="dnd">Nicht stören <span class="sw"><input type="checkbox" data-a="toggle" data-id="${e.dnd}" ${this._st(e.dnd)?.state === "on" ? "checked" : ""}><i></i></span></label>` : ""}</div></div>`;
     }
-    h += `</div><div class="empty" style="padding:4px 0">Schalter rechts: Nicht stören (klingelt bei Anrufen von außen nicht).</div></div>`;
+    h += `</div><div class="empty" style="padding:4px 0">Nicht stören: Die Nebenstelle klingelt bei Anrufen von außen nicht.</div></div>`;
     const qr = this._st(this._one("setup_qr"));
     if (qr && qr.attributes.nebenstelle && qr.attributes.entity_picture) {
       h += `<div class="sec qr"><b>QR-Code für Nebenstelle ${esc(qr.attributes.nebenstelle)}</b><br><img src="${esc(this._hass.hassUrl(qr.attributes.entity_picture))}"><br>
