@@ -1,5 +1,12 @@
 # Änderungen
 
+## 0.24.0
+- Telefon-Karte überarbeitet.
+- Fehler behoben: Schalter blockieren das Neuzeichnen nicht mehr, die Wiedergabe von Nachrichten läuft bei Zustandsänderungen weiter, Doppeltipp löst Dialoge nur einmal aus, "Unbekannt" wird nicht als Rückruf angeboten, bei nicht erreichbarer Anlage wird das klar angezeigt und Bedienfelder sind gesperrt, Kartenversion und Integrationsversion stimmen überein.
+- Bedienung: "Von hier wählen" je Nebenstelle, Kontakte im Wähl-Dialog, vier Reiter in einer Zeile, Nebenstelle anlegen, löschen und QR-Code in den Einstellungen, Tippflächen mindestens 44 px, Ansagetext und erlaubte Nummern in voller Breite, Bestätigungen als Bottom-Sheet.
+- Optik: Statuskarte, Kacheln für verpasste Anrufe und Nachrichten, Anrufliste nach Tagen mit Filter "Verpasst", gleiche Anrufe zusammengefasst, "Mehr anzeigen", Telefonbuch und Sperrliste einklappbar.
+- Neu: deutlicher Warnhinweis, solange "Notruf 110/112 erlauben" aus ist (dann bekommen 110 und 112 aus den Nebenstellen ein Besetztzeichen).
+
 ## 0.23.2
 - Telefon-Karte im Stil des Dashboards "Schloß Bunzelstein": Glas-Optik, runde Zeilen und Reiter, Inter-Schrift, Bedienfelder als Bottom-Sheet. Passt sich Hell/Dunkel und Tageszeit an, eigener Rahmen und Titel entfallen. Anrufliste mit Symbolen statt Emojis.
 
