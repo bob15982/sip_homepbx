@@ -7,7 +7,7 @@ const TABS = [
   ["msgs", "Nachrichten", "mdi:voicemail"],
   ["set", "Einstellungen", "mdi:cog-outline"],
 ];
-const DIR = { eingehend: "↙️", ausgehend: "↗️", intern: "↔️", verpasst: "❌" };
+const DIR = { eingehend: ["mdi:phone-incoming","#55cf78"], ausgehend: ["mdi:phone-outgoing","#5cb0ff"], intern: ["mdi:phone-in-talk","#a3adbb"], verpasst: ["mdi:phone-missed","#ff5a3d"] };
 
 const esc = (s) =>
   String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -92,47 +92,52 @@ class SipHomepbxCard extends HTMLElement {
     this._ready = true;
     this.shadowRoot.innerHTML = `
 <style>
-:host{--acc:var(--sip-accent,#7e57c2);display:block}
-ha-card{padding:0;overflow:hidden}
-.head{display:flex;align-items:center;gap:10px;padding:14px 16px 6px}
-.head h2{margin:0;font-size:1.25rem;font-weight:500;flex:1}
-.chips{display:flex;flex-wrap:wrap;gap:6px;padding:0 16px 8px}
-.chip{display:flex;align-items:center;gap:6px;font-size:.8rem;padding:4px 10px;border-radius:14px;background:var(--secondary-background-color)}
-.dot{width:9px;height:9px;border-radius:50%;background:var(--disabled-text-color)}
-.dot.ok{background:var(--success-color,#43a047)}.dot.bad{background:var(--error-color,#e53935)}.dot.call{background:var(--warning-color,#fb8c00)}
-.tabs{display:flex;border-bottom:1px solid var(--divider-color)}
-.tab{flex:1;text-align:center;padding:10px 4px;cursor:pointer;font-size:.85rem;color:var(--secondary-text-color);border-bottom:2px solid transparent;display:flex;flex-direction:column;align-items:center;gap:2px}
-.tab.on{color:var(--acc);border-color:var(--acc)}
-#main{padding:12px 16px 16px;display:flex;flex-direction:column;gap:14px}
-h3{margin:0 0 6px;font-size:.95rem;font-weight:500;color:var(--secondary-text-color);display:flex;align-items:center;gap:6px}
-.sec{background:var(--secondary-background-color);border-radius:12px;padding:8px 12px}
-.row{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--divider-color);min-height:36px}
-.row:last-child{border-bottom:0}
-.row.ext{flex-wrap:wrap}.acts{display:flex;flex-wrap:wrap;align-items:center;gap:8px;width:100%;padding-left:19px;box-sizing:border-box}.dnd{display:flex;align-items:center;gap:8px;margin-left:auto;font-size:.85rem}.row .t{flex:1;min-width:0}.row .t b{font-weight:500}.row .t small{display:block;color:var(--secondary-text-color);overflow:hidden;text-overflow:ellipsis}
-.empty{color:var(--secondary-text-color);padding:8px 0;font-size:.9rem}
-button{font:inherit;cursor:pointer;border:0;border-radius:8px;padding:8px 12px;background:var(--acc);color:#fff}
-button.ghost{background:transparent;color:var(--acc);border:1px solid var(--acc)}
-button.red{background:var(--error-color,#e53935)}
-button.sm{padding:4px 9px;font-size:.8rem}
+:host{--acc:var(--sip-accent,#5468d4);--g:var(--glass,rgba(255,255,255,.065));--ln:var(--line,rgba(255,255,255,.1));--tx:var(--fg,var(--primary-text-color));--mt:var(--mut,var(--secondary-text-color));display:block;color:var(--tx);font-family:var(--ff,"Inter","Segoe UI",Roboto,system-ui,sans-serif);font-variant-numeric:tabular-nums}
+*{box-sizing:border-box}
+ha-icon{--mdc-icon-size:20px;display:inline-flex}
+#main{display:flex;flex-direction:column;gap:18px;padding-top:4px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.chip{display:flex;align-items:center;gap:7px;font-size:.82rem;font-weight:550;padding:7px 12px;border-radius:999px;background:var(--g);box-shadow:inset 0 0 0 1px var(--ln),var(--sh,none)}
+.dot{width:9px;height:9px;border-radius:50%;background:color-mix(in srgb,var(--mt) 50%,transparent);flex:none}
+.dot.ok{background:#55cf78;box-shadow:0 0 8px #55cf7888}.dot.bad{background:#ff5a3d;box-shadow:0 0 8px #ff5a3d88}.dot.call{background:#ffa24d;box-shadow:0 0 8px #ffa24d88}
+.tabs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+.tab{display:flex;align-items:center;gap:7px;padding:9px 14px;border-radius:999px;cursor:pointer;font-size:.88rem;font-weight:550;background:var(--g);box-shadow:inset 0 0 0 1px var(--ln),var(--sh,none);-webkit-tap-highlight-color:transparent}
+.tab ha-icon{--mdc-icon-size:18px;color:var(--acc)}
+.tab.on{background:color-mix(in srgb,var(--tx) 16%,transparent);font-weight:700}
+h3{margin:0 0 10px;font-size:1.12rem;font-weight:700;letter-spacing:-.015em;display:flex;align-items:center;gap:8px;color:var(--tx)}
+h3 ha-icon{color:var(--acc);--mdc-icon-size:22px}
+.sec{display:flex;flex-direction:column;gap:8px}
+.row{display:flex;align-items:center;gap:10px;padding:11px 14px;min-height:50px;border-radius:16px;background:var(--g);box-shadow:inset 0 0 0 1px var(--ln),var(--sh,none)}
+.row .t{flex:1;min-width:0}.row .t b{font-weight:650}.row .t small{display:block;font-size:.8rem;color:var(--mt);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.empty{color:var(--mt);padding:4px 2px;font-size:.85rem}
+.sec>.empty{padding:12px 14px;border-radius:16px;background:var(--g);box-shadow:inset 0 0 0 1px var(--ln)}
+button{font:inherit;font-weight:600;cursor:pointer;border:0;border-radius:14px;padding:10px 16px;background:color-mix(in srgb,var(--acc) 85%,#000);color:#fff;-webkit-tap-highlight-color:transparent}
+button.ghost{background:var(--g);color:var(--tx);box-shadow:inset 0 0 0 1px var(--ln),var(--sh,none)}
+button.ghost.pri{color:var(--acc)}
+button.red{background:#e5483a;color:#fff}
+button.danger{color:#ff5a3d;box-shadow:inset 0 0 0 1px #ff5a3d66}
+button.sm{padding:7px 13px;font-size:.82rem;border-radius:12px}
 .btns{display:flex;flex-wrap:wrap;gap:8px}
-input,select,textarea{font:inherit;background:var(--card-background-color);color:var(--primary-text-color);border:1px solid var(--divider-color);border-radius:8px;padding:8px;box-sizing:border-box}
+input,select,textarea{font:inherit;background:color-mix(in srgb,var(--tx) 7%,transparent);color:var(--tx);border:0;box-shadow:inset 0 0 0 1px var(--ln);border-radius:12px;padding:9px 11px}
+select option{color:#222}
 input.w,select.w,textarea.w{width:100%}
-.dial{display:flex;gap:8px;flex-wrap:wrap}.dial input{flex:1;min-width:120px}
-.sw{position:relative;width:42px;height:24px;flex:none}.sw input{opacity:0;width:100%;height:100%;margin:0;position:absolute;cursor:pointer;z-index:1}
-.sw i{position:absolute;inset:0;border-radius:12px;background:var(--disabled-text-color);transition:.2s}
-.sw i:after{content:"";position:absolute;left:3px;top:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:.2s}
+.row.ext{flex-wrap:wrap;row-gap:10px}
+.acts{display:flex;flex-wrap:wrap;align-items:center;gap:8px;width:100%;padding-left:19px}
+.dnd{display:flex;align-items:center;gap:8px;margin-left:auto;font-size:.85rem;color:var(--mt)}
+.sw{position:relative;width:44px;height:26px;flex:none;display:inline-block}.sw input{opacity:0;width:100%;height:100%;margin:0;position:absolute;cursor:pointer;z-index:1}
+.sw i{position:absolute;inset:0;border-radius:13px;background:color-mix(in srgb,var(--mt) 35%,transparent);transition:.2s}
+.sw i:after{content:"";position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:.2s;box-shadow:0 1px 3px rgba(0,0,0,.3)}
 .sw input:checked+i{background:var(--acc)}.sw input:checked+i:after{transform:translateX(18px)}
-.qr{text-align:center}.qr img{width:240px;max-width:90%;background:#fff;padding:8px;border-radius:8px}
-#dlg{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;align-items:center;justify-content:center;z-index:99}
+.qr{text-align:center;padding:14px;border-radius:20px;background:var(--g);box-shadow:inset 0 0 0 1px var(--ln)}.qr img{width:240px;max-width:90%;background:#fff;padding:8px;border-radius:12px;margin:8px 0}
+#dlg{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;align-items:flex-end;justify-content:center;z-index:99;-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)}
 #dlg.on{display:flex}
-.box{background:var(--card-background-color);color:var(--primary-text-color);border-radius:14px;padding:16px;width:min(92vw,380px);max-height:88vh;overflow:auto;display:flex;flex-direction:column;gap:10px}
-.box h3{font-size:1.05rem;color:var(--primary-text-color)}
-.box label{font-size:.8rem;color:var(--secondary-text-color);display:block;margin-bottom:2px}
-.err{color:var(--error-color,#e53935);font-size:.85rem}
+.box{background:var(--card,var(--bg,var(--card-background-color)));background-image:linear-gradient(var(--g),var(--g));color:var(--tx);border-radius:30px 30px 0 0;padding:20px 18px calc(22px + env(safe-area-inset-bottom));width:min(100vw,520px);max-height:90vh;overflow:auto;display:flex;flex-direction:column;gap:12px;box-shadow:inset 0 0 0 1px var(--ln)}
+.box h3{margin:0;font-size:1.2rem}
+.box label{font-size:.78rem;color:var(--mt);display:block;margin-bottom:3px}
+.err{color:#ff5a3d;font-size:.85rem}
 audio{width:100%;margin-top:4px}
 </style>
-<ha-card><div class="head"><ha-icon icon="mdi:phone" style="color:var(--acc)"></ha-icon><h2>Telefon</h2></div>
-<div class="chips" id="chips"></div><div class="tabs" id="tabs"></div><div id="main"></div></ha-card><div id="dlg"></div>`;
+<div class="chips" id="chips"></div><div class="tabs" id="tabs"></div><div id="main"></div><div id="dlg"></div>`;
     this.shadowRoot.addEventListener("click", (e) => this._click(e));
     this.shadowRoot.addEventListener("change", (e) => this._change(e));
     this.shadowRoot.addEventListener("focusout", () => setTimeout(() => {
@@ -171,7 +176,7 @@ audio{width:100%;margin-top:4px}
     if (!s) return "";
     const v = type === "password" ? "" : s.state === "unknown" || s.state === "unavailable" ? "" : s.state;
     const ph = type === "password" ? "neue PIN eingeben" : "";
-    return `<div class="row"><div class="t"><b>${esc(label)}</b></div><input data-a="set" data-id="${id}" type="${type}" value="${esc(v)}" placeholder="${ph}" style="width:48%"></div>`;
+    return `<div class="row"><div class="t"><b>${esc(label)}</b></div><input data-a="set" data-id="${id}" type="${type}" value="${esc(v)}" placeholder="${ph}" style="width:55%;min-width:0"></div>`;
   }
   _num(key, label, unit = "s") {
     const id = this._one(key); const s = this._st(id);
@@ -198,7 +203,7 @@ ${e.dnd ? `<label class="dnd">Nicht stören <span class="sw"><input type="checkb
       h += `<div class="sec qr"><b>QR-Code für Nebenstelle ${esc(qr.attributes.nebenstelle)}</b><br><img src="${esc(this._hass.hassUrl(qr.attributes.entity_picture))}"><br>
 <small>In Linphone: Fernkonfiguration abrufen, QR-Code scannen. Gilt nur einmal.</small><br><button class="sm ghost" data-a="clearqr">Ausblenden</button></div>`;
     }
-    h += `<div class="btns"><button data-a="dial">Anrufen</button><button class="ghost" data-a="announce">Ansage sprechen</button><button class="ghost" data-a="addext">Nebenstelle anlegen</button><button class="ghost" style="color:var(--error-color,#e53935);border-color:var(--error-color,#e53935)" data-a="delext">Löschen</button></div>`;
+    h += `<div class="btns"><button data-a="dial">Anrufen</button><button class="ghost" data-a="announce">Ansage sprechen</button><button class="ghost" data-a="addext">Nebenstelle anlegen</button><button class="ghost danger" data-a="delext">Löschen</button></div>`;
     return h;
   }
 
@@ -212,7 +217,7 @@ ${e.dnd ? `<label class="dnd">Nicht stören <span class="sw"><input type="checkb
     if (!log.length) h += `<div class="empty">Noch keine Anrufe.</div>`;
     log.slice(0, 15).forEach((c, i) => {
       const dur = c.dauer ? ` · ${Math.floor(c.dauer / 60)}:${String(c.dauer % 60).padStart(2, "0")}` : "";
-      h += `<div class="row" data-a="callmenu" data-v="${i}" style="cursor:pointer"><span>${DIR[c.richtung] || ""}</span><div class="t"><b>${esc(c.name || c.nummer || "Unbekannt")}</b><small>${esc(this._fmt(c.zeit))}${c.name && c.nummer ? " · " + esc(c.nummer) : ""}${c.nebenstelle ? " · " + esc(c.nebenstelle) : ""}${dur}</small></div></div>`;
+      h += `<div class="row" data-a="callmenu" data-v="${i}" style="cursor:pointer"><ha-icon icon="${(DIR[c.richtung]||["mdi:phone"])[0]}" style="color:${(DIR[c.richtung]||[0,'#a3adbb'])[1]}"></ha-icon><div class="t"><b>${esc(c.name || c.nummer || "Unbekannt")}</b><small>${esc(this._fmt(c.zeit))}${c.name && c.nummer ? " · " + esc(c.nummer) : ""}${c.nebenstelle ? " · " + esc(c.nebenstelle) : ""}${dur}</small></div></div>`;
     });
     h += `</div><div class="empty" style="padding:4px 0">Anruf antippen: zurückrufen, Kontakt speichern oder sperren.</div></div>`;
     const book = this._attr("phonebook", "eintraege");
@@ -320,7 +325,7 @@ ${this._playing && this._playing.id === m.id ? `<audio controls autoplay src="${
     if (!c || !c.nummer) return;
     const dlg = this.shadowRoot.querySelector("#dlg");
     dlg.innerHTML = `<div class="box"><h3>${esc(c.name || c.nummer)}</h3><div class="empty">${esc(c.nummer)}</div>
-<button id="m1">Zurückrufen</button><button class="ghost" id="m2">Kontakt speichern</button><button class="ghost" id="m3" style="color:var(--error-color,#e53935);border-color:var(--error-color,#e53935)">Nummer sperren</button><button class="ghost" id="m0">Schließen</button></div>`;
+<button id="m1">Zurückrufen</button><button class="ghost" id="m2">Kontakt speichern</button><button class="ghost danger" id="m3">Nummer sperren</button><button class="ghost" id="m0">Schließen</button></div>`;
     dlg.classList.add("on");
     const close = () => { dlg.classList.remove("on"); dlg.innerHTML = ""; };
     dlg.onclick = (e) => { if (e.target === dlg) close(); };

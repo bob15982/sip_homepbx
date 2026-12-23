@@ -1,5 +1,8 @@
 # Änderungen
 
+## 0.23.2
+- Telefon-Karte im Stil des Dashboards "Schloß Bunzelstein": Glas-Optik, runde Zeilen und Reiter, Inter-Schrift, Bedienfelder als Bottom-Sheet. Passt sich Hell/Dunkel und Tageszeit an, eigener Rahmen und Titel entfallen. Anrufliste mit Symbolen statt Emojis.
+
 ## 0.23.1
 - Telefon-Karte: Schalter beschriftet ("Nicht stören"), Knöpfe stehen in einer eigenen Zeile und werden auf schmalen Handys nicht mehr abgeschnitten, Löschen-Knopf lesbar.
 
