@@ -57,6 +57,7 @@ class PbxCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self.blocks = BlockSettings(hass, entry.entry_id)
         self.calllog = CallLog(hass, entry.entry_id, self.async_update_listeners)
         self.phonebook = Phonebook(hass, entry.entry_id, self.async_update_listeners)
+        self.hub_device_id: str | None = None
         self._trunk_alerts: set[str] = set()
         self._last_provider: dict[str, str | None] = {}
         self.labels: dict[str, str] = {}

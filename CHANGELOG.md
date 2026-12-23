@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.20.1
+- Technisch: Die Anlage wird beim Start als Gerät angelegt und die Nebenstellen und Anschlüsse hängen mit `via_device_id` daran. Das ersetzt `via_device`, das Home Assistant ab 2027.8 nicht mehr annimmt (die Warnung im Log verschwindet). Keine Änderung der Funktion.
+- Voraussetzung: Home Assistant 2026.8 oder neuer (`hacs.json`).
+
 ## 0.20.0
 - Neu: Telefonbuch. Zu einer Rufnummer lässt sich ein Name speichern (Dienste `sip_homepbx.phonebook_set` und `phonebook_remove`, im Dashboard als Kacheln). Die Schreibweise der Nummer ist egal: `0175 123`, `+49 175 123` und `0049175123` sind dieselbe Nummer.
 - Der Name erscheint bei eingehenden Anrufen (Meldung am Handy, Alexa, Lautsprecher-Ansage), in der Anrufliste und im Sensor Anrufliste (neues Feld `name`). Alexa und Lautsprecher sagen nur den Namen, nicht die Nummer. Ein Name im Telefonbuch geht dem vom Anbieter gelieferten Namen vor.

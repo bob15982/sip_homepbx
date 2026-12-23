@@ -169,6 +169,16 @@ async def async_setup_entry(hass: HomeAssistant, entry: PbxConfigEntry) -> bool:
     await coordinator.async_config_entry_first_refresh()
     entry.runtime_data = coordinator
 
+    # Anlage als Gerät vorab anlegen: Nebenstellen und Anschlüsse hängen daran (via_device_id).
+    hub = dr.async_get(hass).async_get_or_create(
+        config_entry_id=entry.entry_id,
+        identifiers={(DOMAIN, entry.entry_id)},
+        name="HomePBX",
+        manufacturer="SIP HomePBX",
+        model="Asterisk",
+    )
+    coordinator.hub_device_id = hub.id
+
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
 
     def on_call(kind: str, call: dict[str, Any]) -> None:

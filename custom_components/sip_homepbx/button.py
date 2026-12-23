@@ -50,7 +50,7 @@ class SetupButton(CoordinatorEntity[PbxCoordinator], ButtonEntity):
             identifiers={(DOMAIN, f"{entry.entry_id}_{ext}")},
             name=f"Nebenstelle {ext}",
             manufacturer="SIP HomePBX",
-            via_device=(DOMAIN, entry.entry_id),
+            via_device_id=coordinator.hub_device_id,
         )
 
     async def async_press(self) -> None:

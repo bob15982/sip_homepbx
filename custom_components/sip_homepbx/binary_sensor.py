@@ -95,7 +95,7 @@ class ExtensionRegisteredSensor(CoordinatorEntity[PbxCoordinator], BinarySensorE
             identifiers={(DOMAIN, f"{entry.entry_id}_{ext}")},
             name=f"Nebenstelle {ext}",
             manufacturer="SIP HomePBX",
-            via_device=(DOMAIN, entry.entry_id),
+            via_device_id=coordinator.hub_device_id,
         )
 
     @property
@@ -124,7 +124,7 @@ class TrunkConnectedSensor(CoordinatorEntity[PbxCoordinator], BinarySensorEntity
             identifiers={(DOMAIN, f"{entry.entry_id}_trunk_{name}")},
             name=f"Anschluss {name}",
             manufacturer="SIP HomePBX",
-            via_device=(DOMAIN, entry.entry_id),
+            via_device_id=coordinator.hub_device_id,
         )
 
     @property

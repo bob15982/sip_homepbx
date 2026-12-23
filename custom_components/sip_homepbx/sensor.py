@@ -170,7 +170,7 @@ class ExtensionStatusSensor(CoordinatorEntity[PbxCoordinator], SensorEntity):
             identifiers={(DOMAIN, f"{entry.entry_id}_{ext}")},
             name=f"Nebenstelle {ext}",
             manufacturer="SIP HomePBX",
-            via_device=(DOMAIN, entry.entry_id),
+            via_device_id=coordinator.hub_device_id,
         )
 
     @property
