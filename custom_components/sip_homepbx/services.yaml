@@ -94,3 +94,48 @@ voicemail_delete:
       default: false
       selector:
         boolean:
+call:
+  fields:
+    extension:
+      required: true
+      example: "10"
+      selector:
+        text:
+    number:
+      required: true
+      example: "0175123456"
+      selector:
+        text:
+hangup:
+  fields:
+    extension:
+      required: true
+      example: "10"
+      selector:
+        text:
+announce:
+  fields:
+    message:
+      required: true
+      example: Das Essen ist fertig.
+      selector:
+        text:
+          multiline: true
+    extension:
+      example: "10, 20"
+      selector:
+        text:
+block_add:
+  fields:
+    number:
+      required: true
+      example: "0800 123456"
+      selector:
+        text:
+block_remove:
+  fields:
+    number:
+      required: true
+      example: "0800 123456"
+      selector:
+        text:

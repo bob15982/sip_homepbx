@@ -1,5 +1,13 @@
 # Änderungen
 
+## 0.22.0
+- Neu: Anrufen und Auflegen. Dienst `sip_homepbx.call` lässt eine Nebenstelle klingeln und wählt nach dem Abnehmen die Nummer, `sip_homepbx.hangup` beendet die Gespräche einer Nebenstelle.
+- Neu: Ansage. Dienst `sip_homepbx.announce` spricht einen Text auf einer, mehreren oder allen erreichbaren Nebenstellen (Nebenstelle klingelt, nach dem Abnehmen kommt die Ansage). Braucht eine Sprachausgabe unter Einrichten und `ffmpeg`.
+- Neu: Nicht stören je Nebenstelle. Schalter „Nicht stören“ an jedem Nebenstellen-Gerät: Die Nebenstelle klingelt bei Anrufen von außen nicht. Interne Anrufe gehen weiter.
+- Neu: Sperrliste. Dienste `sip_homepbx.block_add` und `block_remove`, Sensor „Sperrliste“ (Anzahl, Liste im Attribut `nummern`). Gesperrte Anrufer werden abgewiesen. Höchstens 100 Nummern.
+- Telefon-Dashboard: neue Abschnitte „Anrufen und Ansagen“, „Nicht stören“ und „Sperrliste“.
+- Braucht die Asterisk-App ab Version 0.12.0.
+
 ## 0.21.0
 - Neu: Anrufbeantworter. Nimmt niemand ab, spielt die Anlage nach einer einstellbaren Wartezeit (Standard 30 Sekunden) eine Ansage ab und nimmt eine Nachricht auf (bis zu 2 Minuten). Schalter, Wartezeit, Ansage und Ansagetext stehen als Entitäten und im Telefon-Dashboard bereit. Braucht die Asterisk-App ab Version 0.11.0.
 - Ansage: entweder Standardansage (Text frei änderbar, gesprochen mit der gewählten Sprachausgabe; braucht `ffmpeg`) oder eigene Aufnahme (am Telefon `*99` wählen, mit `*98` anhören).

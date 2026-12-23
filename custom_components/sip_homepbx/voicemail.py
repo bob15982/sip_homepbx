@@ -160,37 +160,7 @@ class AnsweringMachine:
 
     async def async_make_greeting(self, tts_entity: str | None) -> bool:
         """Erzeuge die Standardansage mit der Sprachausgabe und wandle sie fürs Telefon um."""
-        if not tts_entity:
-            return False
-        from homeassistant.components import tts  # noqa: PLC0415
-
-        try:
-            source = tts.generate_media_source_id(
-                self.hass,
-                message=self.text,
-                engine=tts_entity,
-                language=self.hass.config.language,
-            )
-            _ext, audio = await tts.async_get_media_source_audio(self.hass, source)
-            await self.hass.async_add_executor_job(os.makedirs, BASE_DIR, 0o755, True)
-            raw = f"{GREETING_STANDARD}.src"
-            await self.hass.async_add_executor_job(_write, raw, audio)
-            proc = await asyncio.create_subprocess_exec(
-                "ffmpeg", "-y", "-loglevel", "error", "-i", raw,
-                "-ar", "8000", "-ac", "1", "-acodec", "pcm_s16le",
-                f"{GREETING_STANDARD}.wav",
-                stdout=asyncio.subprocess.DEVNULL,
-                stderr=asyncio.subprocess.PIPE,
-            )
-            _out, err = await proc.communicate()
-            await self.hass.async_add_executor_job(_remove, raw)
-            if proc.returncode != 0:
-                _LOGGER.warning("Ansage konnte nicht umgewandelt werden: %s", err.decode()[:200])
-                return False
-        except Exception as err:  # noqa: BLE001
-            _LOGGER.warning("Standardansage konnte nicht erzeugt werden: %s", err)
-            return False
-        return True
+        return await async_tts_to_wav(self.hass, tts_entity, self.text, GREETING_STANDARD)
 
 
 def _write(path: str, data: bytes) -> None:
@@ -259,3 +229,36 @@ class VoicemailView(HomeAssistantView):
         if not os.path.isfile(path):
             return web.Response(status=404)
         return web.FileResponse(path, headers={"Content-Type": "audio/wav"})
+
+
+async def async_tts_to_wav(
+    hass: HomeAssistant, tts_entity: str | None, text: str, base: str
+) -> bool:
+    """Erzeuge Sprache aus Text und speichere sie als Telefon-WAV (8 kHz) unter base + ".wav"."""
+    if not tts_entity:
+        return False
+    from homeassistant.components import tts  # noqa: PLC0415
+
+    try:
+        source = tts.generate_media_source_id(
+            hass, message=text, engine=tts_entity, language=hass.config.language
+        )
+        _ext, audio = await tts.async_get_media_source_audio(hass, source)
+        await hass.async_add_executor_job(os.makedirs, BASE_DIR, 0o755, True)
+        raw = f"{base}.src"
+        await hass.async_add_executor_job(_write, raw, audio)
+        proc = await asyncio.create_subprocess_exec(
+            "ffmpeg", "-y", "-loglevel", "error", "-i", raw,
+            "-ar", "8000", "-ac", "1", "-acodec", "pcm_s16le", f"{base}.wav",
+            stdout=asyncio.subprocess.DEVNULL,
+            stderr=asyncio.subprocess.PIPE,
+        )
+        _out, err = await proc.communicate()
+        await hass.async_add_executor_job(_remove, raw)
+        if proc.returncode != 0:
+            _LOGGER.warning("Sprache konnte nicht umgewandelt werden: %s", err.decode()[:200])
+            return False
+    except Exception as err:  # noqa: BLE001
+        _LOGGER.warning("Sprache konnte nicht erzeugt werden: %s", err)
+        return False
+    return True

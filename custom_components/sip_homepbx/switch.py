@@ -5,7 +5,9 @@ from __future__ import annotations
 from typing import Any
 
 from homeassistant.components.switch import SwitchEntity
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers.device_registry import DeviceInfo
+from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
@@ -34,6 +36,21 @@ async def async_setup_entry(
             ),
         ]
     )
+
+    coordinator = entry.runtime_data
+    known: set[str] = set()
+
+    @callback
+    def _add_new() -> None:
+        new = set(coordinator.data["extensions"]) - known
+        if new:
+            known.update(new)
+            async_add_entities(
+                [DndSwitch(coordinator, entry.entry_id, ext) for ext in sorted(new)]
+            )
+
+    _add_new()
+    entry.async_on_unload(coordinator.async_add_listener(_add_new))
 
 
 class ForwardSwitch(ForwardEntity, SwitchEntity):
@@ -165,3 +182,34 @@ class VoicemailSwitch(VoicemailEntity, SwitchEntity):
     async def async_turn_off(self, **kwargs: Any) -> None:
         self.coordinator.voicemail.enabled = False
         await self._changed()
+
+
+class DndSwitch(CoordinatorEntity, SwitchEntity):
+    """Nicht stören für eine Nebenstelle: Sie klingelt bei Anrufen von außen nicht."""
+
+    _attr_has_entity_name = True
+    _attr_translation_key = "dnd"
+    _attr_icon = "mdi:bell-off"
+
+    def __init__(self, coordinator, entry_id: str, ext: str) -> None:
+        super().__init__(coordinator)
+        self._ext = ext
+        self._attr_unique_id = f"{entry_id}_{ext}_dnd"
+        self._attr_device_info = DeviceInfo(
+            identifiers={(DOMAIN, f"{entry_id}_{ext}")},
+            name=f"Nebenstelle {ext}",
+            manufacturer="SIP HomePBX",
+            via_device_id=coordinator.hub_device_id,
+        )
+
+    @property
+    def is_on(self) -> bool:
+        return self._ext in self.coordinator.rules.dnd
+
+    async def async_turn_on(self, **kwargs: Any) -> None:
+        self.coordinator.rules.set_dnd(self._ext, True)
+        await self.coordinator.async_sync_rules()
+
+    async def async_turn_off(self, **kwargs: Any) -> None:
+        self.coordinator.rules.set_dnd(self._ext, False)
+        await self.coordinator.async_sync_rules()

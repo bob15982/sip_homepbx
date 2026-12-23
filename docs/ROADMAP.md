@@ -23,14 +23,14 @@ Stand: 21.12.2026 (Integration 0.16.0, App 0.10.1). Alles hier wurde Schritt fü
 - **Dashboard:** eigene Telefon-Karte (aufwendigster Teil, deshalb zuletzt).
 - **Name:** SIP HomePBX, interner Name `sip_homepbx`.
 
-## Meilensteine (Stand 21.12.2026)
+## Meilensteine (Stand 23.12.2026)
 
 1. **Grundgerüst**: erledigt (Config Flow, Verbindung zur Anlage, Sensor "Verbunden").
 2. **Asterisk-App** (Repo `sip_homepbx_app`): erledigt und auf echtem HAOS im Betrieb (App 0.10.1). Die Integration richtet sie über den Supervisor ein.
 3. **Nebenstellen, Status, Ereignisse**: erledigt. Nebenstellen frei anlegbar (Dialog und Wizard im Dashboard), Status und "angemeldet" je Nebenstelle, aktive Gespräche, Nebenstellen offline, Anruf-Ereignisse. Offen: Anrufen/Auflegen als Aktion, Nebenstellen automatisch pro HA-Person.
 4. **Anschlüsse**: erledigt. Generischer Trunk, FRITZ!Box, Anbieter-Vorlagen (Deutsche Glasfaser, Telekom, 1&1, o2, sipgate, Vodafone), Einrichtung in der Integration, Status mit Klartext-Hinweisen. Offen: TLS.
-5. **Handy-Setup**: teilweise. Meldungen bei Anrufen (Handy, Alexa, Lautsprecher) sind da. Offen: QR-Code pro Person, Push-Dienst für das Klingeln im Hintergrund (Linphone-Aussagen vorher prüfen).
-6. **Aktionen und Zusatzfunktionen**: teilweise. Erledigt: Rufumleitung, Fernwahl per PIN, Rufnummer unterdrücken, Anrufliste (letzte 50). Offen: Anrufen/Auflegen, Ansage (TTS), Nicht stören je Person, Anrufbeantworter, Telefonbuch/Anrufername, Türklingel-Anruf, Sperrliste, Durchsage, Blueprints.
+5. **Handy-Setup**: teilweise. Erledigt: Meldungen bei Anrufen (Handy, Alexa, Lautsprecher), QR-Code für Linphone (0.17/0.18, Nebenstelle 99 per QR eingerichtet). Offen: Push-Dienst für das Klingeln im Hintergrund (siehe „Als Nächstes“ Punkt 3).
+6. **Aktionen und Zusatzfunktionen**: teilweise. Erledigt: Rufumleitung, Fernwahl per PIN, Rufnummer unterdrücken, Anrufliste (letzte 50). Erledigt außerdem: Telefonbuch/Anrufername (0.20.0), Anrufbeantworter (0.21.0, App 0.11.0), Anrufen/Auflegen, Ansage (TTS), Nicht stören je Nebenstelle und Sperrliste (0.22.0, App 0.12.0). Offen: Türklingel-Anruf, Durchsage an mehrere Telefone gleichzeitig (Ansage ist ein Anfang), Blueprints, Nebenstellen automatisch pro HA-Person.
 7. **Sicherheit und Fernzugriff**: teilweise. Erledigt: Sperren (Ausland, teure Nummern, Notruf), Sperre der Fernwahl nach 6 falschen PINs, starke Passwörter. Offen: Fernzugriff (VPN oder SIP über TLS), Sperre bei Fehlversuchen an der Anmeldung, Anleitung.
 8. **Telefon im Dashboard**: vorläufig mit Kacheln gelöst (Dashboard "Telefon" mit Status, Nebenstellen von selbst, Rufumleitung, Fernwahl, Sperren, Absendernummer, Einstellungen, letzte Anrufe; Hinweise auf der Startseite). Offen: eigene Telefon-Karte.
 
@@ -40,14 +40,17 @@ Stand: 21.12.2026 (Integration 0.16.0, App 0.10.1). Alles hier wurde Schritt fü
 2. Kürzere Anmeldezeit (Expiry): erledigt (App 0.10.4, 5 Minuten).
 3. Fernzugriff mit Push für das Klingeln im Hintergrund (Hauptziel: Handys als Festnetz auch unterwegs). Recherche 23.12.2026: Die normale Linphone-App bekommt Push nur mit Konten bei sip.linphone.org, Asterisk kann selbst keinen Push senden. Gewählter Weg (Entscheidung Maurice): eigene Linphone-App (Fork, eigener Paketname und Name, eigene Firebase-Datei `google-services.json`) plus Flexisip als Push-Vermittler vor Asterisk (als HA-App) plus Firebase-Projekt (FCM). Nötig: Portfreigabe (TLS) in der FRITZ!Box, MyFritz-Name, Zertifikat. Nur Android (iPhone bräuchte Apple-Entwicklerkonto). Quellcode ist baubar (gitlab.linphone.org/BC/public/linphone-android, Version 6.2.13 geprüft). Zurückgestellt, Arbeit folgt später. Alternativen: (a) Linphone-Konto als Brücke, Asterisk ruft zusätzlich sip.linphone.org an, (b) Linphone ohne Push mit VPN und Dienst im Vordergrund, (c) Fremd-App mit eigenem Push-Server (Groundwire, Zoiper).
 4. QR-Code für das Handy-Setup (Diana): gebaut in 0.17.0, Auswahl per Pop-up im Dashboard, QR nach Neuanlage und Download in 0.18.0 (Linphone-Fernkonfiguration, nur Heimnetz), Test steht aus.
-5. Telefonbuch und Anrufername: erledigt in 0.20.0 (Dashboard-Kacheln, Namen in Anrufliste und Meldungen). Anrufbeantworter: offen.
+5. Telefonbuch und Anrufername: erledigt in 0.20.0 (Dashboard-Kacheln, Namen in Anrufliste und Meldungen). Anrufbeantworter: gebaut in 0.21.0 (Wartezeit einstellbar, Standardansage per Sprachausgabe oder eigene Aufnahme mit *99, Meldung, Abspielen und Löschen). Live-Test mit echtem Anruf steht aus.
+8. Weitere Dienste (0.22.0): Anrufen/Auflegen, Ansage per Sprachausgabe, Nicht stören je Nebenstelle, Sperrliste. Tests mit echten Anrufen stehen aus. Offen aus der Liste: Türklingel-Anruf, Blueprints, TLS, Sperre bei Fehlversuchen an der Anmeldung, eigene Telefon-Karte, Anleitung.
+9. Tests: Audio zwischen Nebenstelle 10 und 99, Dashboard-Pop-ups antippen (Telefonbuch, Nebenstelle löschen, Anrufbeantworter, Sperrliste, Ansage). Dianas Nebenstelle 30 erst, wenn alle Funktionen gebaut und getestet sind.
 6. Rufumleitung: klappt technisch nur mit zwei Leitungen beim Anbieter (Test 22.12.2026, Deutsche Glasfaser mit einer Leitung: "Besetzt"). Siehe docs/RUFUMLEITUNG.md. Mit zwei Leitungen erneut testen.
 7. Idee (22.12.2026): Telefonieren per WebRTC direkt im HA-Dashboard (SIP-Karte, z. B. SIP Core, im Browser oder in der Companion-App), ohne extra SIP-App. Nötig: HA per gültigem HTTPS von außen erreichbar, WSS-Zugang in Asterisk (Zertifikat, Port im Internet), Absicherung. Grenze: Klingeln nur bei offener Seite (kein Push im Hintergrund), deshalb nur Ergänzung für gelegentliche Anrufe unterwegs, kein Ersatz für Linphone mit Push (Punkt 3).
 
 ## Technische Schulden
 
-- Veraltetes `via_device` in `binary_sensor.py` und `sensor.py` (Home Assistant 2027.8): auf `via_device_id` umstellen.
-- Erzeugte Passwörter (Schnittstelle, Nebenstellen) bei Gelegenheit erneuern.
+- ~~Veraltetes `via_device`~~ (erledigt in 0.20.1/0.21.0, `via_device_id`, Home Assistant ab 2026.8).
+- Passwort der internen Schnittstelle (ARI) erneuern (Entscheidung: nur diese, Nebenstellen bleiben). App-Option `ari_password` und Eintrag in der Integration müssen gleich bleiben.
+- GitHub verlangt bis 06.02.2027 Zwei-Faktor-Anmeldung (Maurice richtet sie selbst ein).
 - Browser Mod und auto-entities sind für die Dashboard-Kacheln nötig (Wizard-Pop-up und dynamische Nebenstellen). Ohne sie bleiben diese Kacheln leer.
 
 ## Offene Punkte

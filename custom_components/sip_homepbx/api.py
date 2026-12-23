@@ -95,6 +95,59 @@ class AriClient:
         except (aiohttp.ClientError, TimeoutError) as err:
             raise AriConnectionError(str(err)) from err
 
+    async def async_originate(
+        self,
+        endpoint: str,
+        context: str,
+        extension: str,
+        variables: dict[str, str] | None = None,
+        caller_id: str | None = None,
+        timeout: int = 30,
+    ) -> None:
+        """Lass eine Nebenstelle klingeln und führe nach dem Abnehmen den Wählplan aus."""
+        params: dict[str, Any] = {
+            "endpoint": endpoint,
+            "context": context,
+            "extension": extension,
+            "priority": 1,
+            "timeout": timeout,
+        }
+        if caller_id:
+            params["callerId"] = caller_id
+        try:
+            async with self._session.post(
+                f"{self._base}/channels",
+                params=params,
+                json={"variables": variables or {}},
+                auth=self._auth,
+                timeout=aiohttp.ClientTimeout(total=15),
+            ) as response:
+                if response.status in (401, 403):
+                    raise AriAuthError
+                if response.status >= 300:
+                    raise AriConnectionError(f"HTTP {response.status}")
+        except AriError:
+            raise
+        except (aiohttp.ClientError, TimeoutError) as err:
+            raise AriConnectionError(str(err)) from err
+
+    async def async_hangup(self, channel_id: str) -> None:
+        """Lege einen Gesprächskanal auf."""
+        try:
+            async with self._session.delete(
+                f"{self._base}/channels/{channel_id}",
+                auth=self._auth,
+                timeout=aiohttp.ClientTimeout(total=10),
+            ) as response:
+                if response.status in (401, 403):
+                    raise AriAuthError
+                if response.status >= 300 and response.status != 404:
+                    raise AriConnectionError(f"HTTP {response.status}")
+        except AriError:
+            raise
+        except (aiohttp.ClientError, TimeoutError) as err:
+            raise AriConnectionError(str(err)) from err
+
     async def async_get_info(self) -> dict[str, Any]:
         """Hole die Systeminfos der Anlage (dient auch als Verbindungstest)."""
         return await self._get("/asterisk/info")

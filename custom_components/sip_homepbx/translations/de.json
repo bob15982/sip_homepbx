@@ -68,6 +68,9 @@
       },
       "voicemail_messages": {
         "name": "Anrufbeantworter Nachrichten"
+      },
+      "blocklist": {
+        "name": "Sperrliste"
       }
     },
     "switch": {
@@ -91,6 +94,9 @@
       },
       "voicemail": {
         "name": "Anrufbeantworter"
+      },
+      "dnd": {
+        "name": "Nicht stören"
       }
     },
     "text": {
@@ -299,6 +305,27 @@
     },
     "confirm_needed": {
       "message": "Zum Löschen aller Nachrichten bitte die Bestätigung setzen."
+    },
+    "extension_unknown": {
+      "message": "Diese Nebenstelle gibt es nicht."
+    },
+    "number_invalid": {
+      "message": "Die Nummer ist ungültig oder die Liste ist voll."
+    },
+    "pbx_unreachable": {
+      "message": "Die Telefonanlage ist nicht erreichbar."
+    },
+    "message_missing": {
+      "message": "Bitte einen Text angeben."
+    },
+    "no_target": {
+      "message": "Keine erreichbare Nebenstelle für die Ansage."
+    },
+    "tts_failed": {
+      "message": "Die Sprache konnte nicht erzeugt werden. Sprachausgabe unter Einrichten wählen und ffmpeg prüfen."
+    },
+    "number_not_blocked": {
+      "message": "Diese Nummer ist nicht gesperrt."
     }
   },
   "selector": {
@@ -427,6 +454,64 @@
         "confirm": {
           "name": "Bestätigung (nur für \"all\")",
           "description": "Bestätigung (nur für \"all\")"
+        }
+      }
+    },
+    "call": {
+      "name": "Anrufen",
+      "description": "Lässt eine Nebenstelle klingeln und wählt nach dem Abnehmen die Nummer.",
+      "fields": {
+        "extension": {
+          "name": "Nebenstelle",
+          "description": "Interne Nummer, die klingelt."
+        },
+        "number": {
+          "name": "Nummer",
+          "description": "Nummer, die angerufen wird."
+        }
+      }
+    },
+    "hangup": {
+      "name": "Auflegen",
+      "description": "Beendet die Gespräche einer Nebenstelle.",
+      "fields": {
+        "extension": {
+          "name": "Nebenstelle",
+          "description": "Interne Nummer."
+        }
+      }
+    },
+    "announce": {
+      "name": "Ansage",
+      "description": "Spricht einen Text auf Nebenstellen (Sprachausgabe nötig). Die Nebenstelle klingelt, nach dem Abnehmen kommt die Ansage.",
+      "fields": {
+        "message": {
+          "name": "Text",
+          "description": "Was gesagt werden soll."
+        },
+        "extension": {
+          "name": "Nebenstellen",
+          "description": "Nummern mit Komma getrennt. Leer: alle erreichbaren."
+        }
+      }
+    },
+    "block_add": {
+      "name": "Nummer sperren",
+      "description": "Weist Anrufe dieser Nummer ab.",
+      "fields": {
+        "number": {
+          "name": "Nummer",
+          "description": "Schreibweise egal (0800, +49 800)."
+        }
+      }
+    },
+    "block_remove": {
+      "name": "Nummer freigeben",
+      "description": "Nimmt eine Nummer von der Sperrliste.",
+      "fields": {
+        "number": {
+          "name": "Nummer",
+          "description": "Schreibweise egal."
         }
       }
     }

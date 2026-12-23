@@ -68,6 +68,9 @@
       },
       "voicemail_messages": {
         "name": "Answering machine messages"
+      },
+      "blocklist": {
+        "name": "Blocklist"
       }
     },
     "switch": {
@@ -91,6 +94,9 @@
       },
       "voicemail": {
         "name": "Answering machine"
+      },
+      "dnd": {
+        "name": "Do not disturb"
       }
     },
     "text": {
@@ -299,6 +305,27 @@
     },
     "confirm_needed": {
       "message": "Please set the confirmation to delete all messages."
+    },
+    "extension_unknown": {
+      "message": "This extension does not exist."
+    },
+    "number_invalid": {
+      "message": "The number is invalid or the list is full."
+    },
+    "pbx_unreachable": {
+      "message": "The phone system cannot be reached."
+    },
+    "message_missing": {
+      "message": "Please enter a text."
+    },
+    "no_target": {
+      "message": "No reachable extension for the announcement."
+    },
+    "tts_failed": {
+      "message": "The speech could not be created. Choose a text-to-speech service under Setup and check ffmpeg."
+    },
+    "number_not_blocked": {
+      "message": "This number is not blocked."
     }
   },
   "selector": {
@@ -427,6 +454,64 @@
         "confirm": {
           "name": "Confirmation (only for \"all\")",
           "description": "Confirmation (only for \"all\")"
+        }
+      }
+    },
+    "call": {
+      "name": "Call",
+      "description": "Rings an extension and dials the number once it is answered.",
+      "fields": {
+        "extension": {
+          "name": "Extension",
+          "description": "Internal number that rings."
+        },
+        "number": {
+          "name": "Number",
+          "description": "Number to call."
+        }
+      }
+    },
+    "hangup": {
+      "name": "Hang up",
+      "description": "Ends the calls of an extension.",
+      "fields": {
+        "extension": {
+          "name": "Extension",
+          "description": "Internal number."
+        }
+      }
+    },
+    "announce": {
+      "name": "Announce",
+      "description": "Speaks a text on extensions (needs a text-to-speech service). The extension rings, the announcement plays once answered.",
+      "fields": {
+        "message": {
+          "name": "Text",
+          "description": "What to say."
+        },
+        "extension": {
+          "name": "Extensions",
+          "description": "Numbers separated by comma. Empty: all reachable."
+        }
+      }
+    },
+    "block_add": {
+      "name": "Block number",
+      "description": "Rejects calls from this number.",
+      "fields": {
+        "number": {
+          "name": "Number",
+          "description": "Any format (0800, +49 800)."
+        }
+      }
+    },
+    "block_remove": {
+      "name": "Unblock number",
+      "description": "Removes a number from the blocklist.",
+      "fields": {
+        "number": {
+          "name": "Number",
+          "description": "Any format."
         }
       }
     }

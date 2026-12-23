@@ -19,14 +19,14 @@ from homeassistant.helpers.network import get_url
 from homeassistant.helpers.typing import ConfigType
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
-from .api import AriClient
+from .api import AriClient, AriError
 from .app_setup import AppSetupError, async_remove_extension, async_save_extension
 from .calls import CallTracker
 from .const import DOMAIN, EVENT_CALL, EVENTS_APP, PLATFORMS
 from .coordinator import PbxCoordinator
 from .notifier import async_notify_call
 from .provision import ProvisionStore, ProvisionView, async_create_qr
-from .voicemail import MESSAGES_DIR, VoicemailView
+from .voicemail import BASE_DIR, MESSAGES_DIR, VoicemailView, async_tts_to_wav
 from .watcher import ExtensionWatcher
 
 _LOGGER = logging.getLogger(__name__)
@@ -40,6 +40,11 @@ SERVICE_CLEAR_QR = "clear_qr"
 SERVICE_REMOVE_EXTENSION = "remove_extension"
 SERVICE_PHONEBOOK_SET = "phonebook_set"
 SERVICE_PHONEBOOK_REMOVE = "phonebook_remove"
+SERVICE_CALL = "call"
+SERVICE_HANGUP = "hangup"
+SERVICE_ANNOUNCE = "announce"
+SERVICE_BLOCK_ADD = "block_add"
+SERVICE_BLOCK_REMOVE = "block_remove"
 SERVICE_VOICEMAIL_PLAY = "voicemail_play"
 SERVICE_VOICEMAIL_DELETE = "voicemail_delete"
 
@@ -197,6 +202,108 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
             )
         await machine.async_delete(wanted)
 
+    def _coordinator() -> PbxCoordinator:
+        for entry in hass.config_entries.async_entries(DOMAIN):
+            if entry.runtime_data:
+                return entry.runtime_data
+        raise ServiceValidationError(
+            translation_domain=DOMAIN, translation_key="not_loaded"
+        )
+
+    def _extension(value: Any, coordinator: PbxCoordinator) -> str:
+        ext = str(value or "").strip()
+        if ext not in coordinator.data["extensions"]:
+            raise ServiceValidationError(
+                translation_domain=DOMAIN, translation_key="extension_unknown"
+            )
+        return ext
+
+    async def call_service(call: ServiceCall) -> None:
+        coordinator = _coordinator()
+        ext = _extension(call.data.get("extension"), coordinator)
+        number = re.sub(r"[^\d+*#]", "", str(call.data.get("number", "")))
+        if not number:
+            raise ServiceValidationError(
+                translation_domain=DOMAIN, translation_key="number_invalid"
+            )
+        try:
+            await coordinator.client.async_originate(
+                f"PJSIP/{ext}", "from-internal", number, caller_id=number
+            )
+        except AriError as err:
+            raise ServiceValidationError(
+                translation_domain=DOMAIN, translation_key="pbx_unreachable"
+            ) from err
+
+    async def hangup_service(call: ServiceCall) -> None:
+        coordinator = _coordinator()
+        ext = _extension(call.data.get("extension"), coordinator)
+        try:
+            for channel in await coordinator.client.async_get_channels():
+                if str(channel.get("name", "")).startswith(f"PJSIP/{ext}-"):
+                    await coordinator.client.async_hangup(channel["id"])
+        except AriError as err:
+            raise ServiceValidationError(
+                translation_domain=DOMAIN, translation_key="pbx_unreachable"
+            ) from err
+
+    async def announce_service(call: ServiceCall) -> None:
+        coordinator = _coordinator()
+        text = str(call.data.get("message", "")).strip()[:300]
+        if not text:
+            raise ServiceValidationError(
+                translation_domain=DOMAIN, translation_key="message_missing"
+            )
+        wanted = re.findall(r"\d+", str(call.data.get("extension") or ""))
+        online = [
+            e for e, st in coordinator.data["extensions"].items() if st == "idle"
+        ]
+        targets = [e for e in wanted if e in online] if wanted else online
+        if not targets:
+            raise ServiceValidationError(
+                translation_domain=DOMAIN, translation_key="no_target"
+            )
+        if not await async_tts_to_wav(
+            hass, coordinator.tts_entity(), text, f"{BASE_DIR}/announce"
+        ):
+            raise ServiceValidationError(
+                translation_domain=DOMAIN, translation_key="tts_failed"
+            )
+        try:
+            for ext in targets:
+                await coordinator.client.async_originate(
+                    f"PJSIP/{ext}",
+                    "homepbx-announce",
+                    "s",
+                    variables={"ANN_FILE": f"{BASE_DIR}/announce"},
+                    timeout=30,
+                )
+        except AriError as err:
+            raise ServiceValidationError(
+                translation_domain=DOMAIN, translation_key="pbx_unreachable"
+            ) from err
+
+    async def block_add(call: ServiceCall) -> None:
+        coordinator = _coordinator()
+        if not coordinator.rules.block(str(call.data.get("number", ""))):
+            raise ServiceValidationError(
+                translation_domain=DOMAIN, translation_key="number_invalid"
+            )
+        await coordinator.async_sync_rules()
+
+    async def block_remove(call: ServiceCall) -> None:
+        coordinator = _coordinator()
+        if not coordinator.rules.unblock(str(call.data.get("number", ""))):
+            raise ServiceValidationError(
+                translation_domain=DOMAIN, translation_key="number_not_blocked"
+            )
+        await coordinator.async_sync_rules()
+
+    hass.services.async_register(DOMAIN, SERVICE_CALL, call_service)
+    hass.services.async_register(DOMAIN, SERVICE_HANGUP, hangup_service)
+    hass.services.async_register(DOMAIN, SERVICE_ANNOUNCE, announce_service)
+    hass.services.async_register(DOMAIN, SERVICE_BLOCK_ADD, block_add)
+    hass.services.async_register(DOMAIN, SERVICE_BLOCK_REMOVE, block_remove)
     hass.services.async_register(DOMAIN, SERVICE_VOICEMAIL_PLAY, voicemail_play)
     hass.services.async_register(DOMAIN, SERVICE_VOICEMAIL_DELETE, voicemail_delete)
     hass.http.register_view(VoicemailView())
@@ -223,6 +330,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: PbxConfigEntry) -> bool:
     await coordinator.calllog.async_load()
     await coordinator.phonebook.async_load()
     await coordinator.voicemail.async_load()
+    await coordinator.rules.async_load()
     await coordinator.async_config_entry_first_refresh()
     entry.runtime_data = coordinator
 

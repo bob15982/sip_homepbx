@@ -31,6 +31,7 @@ async def async_setup_entry(
             CallLogSensor(coordinator, entry),
             PhonebookSensor(coordinator, entry),
             VoicemailSensor(coordinator, entry),
+            BlocklistSensor(coordinator, entry),
         ]
     )
 
@@ -176,6 +177,33 @@ class VoicemailSensor(CoordinatorEntity[PbxCoordinator], SensorEntity):
             "nachrichten": [
                 {**m, "name": book.name_for(m["nummer"]) or ""}
                 for m in self.coordinator.voicemail.messages
+            ]
+        }
+
+
+class BlocklistSensor(CoordinatorEntity[PbxCoordinator], SensorEntity):
+    """Sperrliste: Zustand ist die Zahl der gesperrten Nummern, die Liste steht im Attribut."""
+
+    _attr_has_entity_name = True
+    _attr_translation_key = "blocklist"
+    _attr_icon = "mdi:phone-cancel"
+    _unrecorded_attributes = frozenset({"nummern"})
+
+    def __init__(self, coordinator: PbxCoordinator, entry: PbxConfigEntry) -> None:
+        super().__init__(coordinator)
+        self._attr_unique_id = f"{entry.entry_id}_blocklist"
+        self._attr_device_info = DeviceInfo(identifiers={(DOMAIN, entry.entry_id)})
+
+    @property
+    def native_value(self) -> int:
+        return len(self.coordinator.rules.blocked)
+
+    @property
+    def extra_state_attributes(self) -> dict[str, list]:
+        book = self.coordinator.phonebook
+        return {
+            "nummern": [
+                {"nummer": n, "name": book.name_for(n)} for n in self.coordinator.rules.blocked
             ]
         }
 
