@@ -198,7 +198,7 @@ ${e.dnd ? `<label class="sw" title="Nicht stören"><input type="checkbox" data-a
       h += `<div class="sec qr"><b>QR-Code für Nebenstelle ${esc(qr.attributes.nebenstelle)}</b><br><img src="${esc(this._hass.hassUrl(qr.attributes.entity_picture))}"><br>
 <small>In Linphone: Fernkonfiguration abrufen, QR-Code scannen. Gilt nur einmal.</small><br><button class="sm ghost" data-a="clearqr">Ausblenden</button></div>`;
     }
-    h += `<div class="btns"><button data-a="dial">Anrufen</button><button class="ghost" data-a="announce">Ansage sprechen</button><button class="ghost" data-a="addext">Nebenstelle anlegen</button><button class="ghost red" style="color:var(--error-color,#e53935);border-color:var(--error-color,#e53935)" data-a="delext">Löschen</button></div>`;
+    h += `<div class="btns"><button data-a="dial">Anrufen</button><button class="ghost" data-a="announce">Ansage sprechen</button><button class="ghost" data-a="addext">Nebenstelle anlegen</button><button class="ghost" style="color:var(--error-color,#e53935);border-color:var(--error-color,#e53935)" data-a="delext">Löschen</button></div>`;
     return h;
   }
 
