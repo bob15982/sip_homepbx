@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from datetime import timedelta
 import logging
+from pathlib import Path
 import re
 from typing import Any
 
@@ -14,6 +15,8 @@ from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
+from homeassistant.components.frontend import add_extra_js_url
+from homeassistant.components.http import StaticPathConfig
 from homeassistant.components.http.auth import async_sign_path
 from homeassistant.helpers.network import get_url
 from homeassistant.helpers.typing import ConfigType
@@ -28,6 +31,8 @@ from .notifier import async_notify_call
 from .provision import ProvisionStore, ProvisionView, async_create_qr
 from .voicemail import BASE_DIR, MESSAGES_DIR, VoicemailView, async_tts_to_wav
 from .watcher import ExtensionWatcher
+
+CARD_VERSION = "0.23.0"
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -311,6 +316,13 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     hass.services.async_register(DOMAIN, SERVICE_PHONEBOOK_REMOVE, phonebook_remove)
     hass.data.setdefault(DOMAIN, {})["provision"] = ProvisionStore()
     hass.http.register_view(ProvisionView())
+
+    # Telefon-Karte für das Dashboard (wird auf jeder Seite nachgeladen, keine Ressource nötig)
+    card = Path(__file__).parent / "frontend" / "sip-homepbx-card.js"
+    await hass.http.async_register_static_paths(
+        [StaticPathConfig(f"/{DOMAIN}/sip-homepbx-card.js", str(card), False)]
+    )
+    add_extra_js_url(hass, f"/{DOMAIN}/sip-homepbx-card.js?v={CARD_VERSION}")
     return True
 
 

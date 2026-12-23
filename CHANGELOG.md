@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.23.0
+- Neu: Telefon-Karte für das Dashboard (`type: custom:sip-homepbx-card`). Ersetzt die vielen Kacheln und Pop-ups durch eine Karte mit vier Reitern: Übersicht (Nebenstellen mit Status, Nicht stören, Anrufen, Auflegen, QR-Code, Nebenstelle anlegen und löschen, Ansage sprechen), Anrufe (letzte Anrufe mit Zurückrufen, Kontakt speichern und Sperren, Telefonbuch, Sperrliste), Nachrichten (Anrufbeantworter, Abspielen im Browser, Löschen, Ansage) und Einstellungen (Rufumleitung, Fernwahl, Sperren, Absender).
+- Die Karte findet die Entitäten selbst, es ist keine Einrichtung und kein Browser Mod nötig. Sie wird von der Integration mitgeliefert und beim Start geladen.
+
 ## 0.22.0
 - Neu: Anrufen und Auflegen. Dienst `sip_homepbx.call` lässt eine Nebenstelle klingeln und wählt nach dem Abnehmen die Nummer, `sip_homepbx.hangup` beendet die Gespräche einer Nebenstelle.
 - Neu: Ansage. Dienst `sip_homepbx.announce` spricht einen Text auf einer, mehreren oder allen erreichbaren Nebenstellen (Nebenstelle klingelt, nach dem Abnehmen kommt die Ansage). Braucht eine Sprachausgabe unter Einrichten und `ffmpeg`.

@@ -9,7 +9,8 @@
   ],
   "config_flow": true,
   "dependencies": [
-    "http"
+    "http",
+    "frontend"
   ],
   "documentation": "https://github.com/bob15982/sip_homepbx",
   "integration_type": "service",
@@ -18,5 +19,5 @@
   "requirements": [
     "segno==1.6.1"
   ],
-  "version": "0.22.0"
+  "version": "0.23.0"
 }
