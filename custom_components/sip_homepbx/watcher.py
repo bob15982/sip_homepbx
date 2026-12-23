@@ -25,6 +25,7 @@ class ExtensionWatcher:
         self._entry = entry
         self._offline_since: dict[str, float] = {}
         self._reported: set[str] = set()
+        self._seen: set[str] = set()
 
     def update(self, data: dict[str, Any]) -> None:
         """Wird bei jeder neuen Abfrage der Anlage aufgerufen."""
@@ -34,11 +35,14 @@ class ExtensionWatcher:
         extensions: dict[str, str] = data.get("extensions", {})
         for ext, state in extensions.items():
             if state == STATE_OFFLINE:
+                if ext not in self._seen:
+                    continue  # war seit dem Start nie angemeldet: nicht melden
                 since = self._offline_since.setdefault(ext, now)
                 if ext not in self._reported and now - since >= OFFLINE_AFTER_SECONDS:
                     self._reported.add(ext)
                     self._send(ext, offline=True)
             else:
+                self._seen.add(ext)
                 self._offline_since.pop(ext, None)
                 if ext in self._reported:
                     self._reported.discard(ext)

@@ -27,6 +27,11 @@ TRUNK_REG_VARIABLE = "HOMEPBX_REG_"
 TRUNK_PROVIDER_VARIABLE = "HOMEPBX_PROV_"
 
 EVENTS_APP = "homepbx"
+# Bei diesen Ereignissen der Anlage wird der Zustand sofort neu gelesen
+REFRESH_EVENTS = {"ChannelCreated", "ChannelDestroyed", "EndpointStateChange"}
+REFRESH_DELAY_SECONDS = 1
+# Diese Nummern dürfen keine Nebenstelle sein
+RESERVED_NUMBERS = {"110", "112", "115"}
 CONF_NOTIFY_SERVICE = "notify_service"  # alt (0.5.0), einzelner Dienst
 CONF_NOTIFY_SERVICES = "notify_services"
 CONF_NOTIFY_ENTITIES = "notify_entities"

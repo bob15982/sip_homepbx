@@ -6,7 +6,7 @@ from collections.abc import Callable
 import re
 from typing import Any
 
-from .const import TRUNK_PREFIX
+from .const import TRUNK_CONTEXT_PREFIX, TRUNK_PREFIX
 
 UNKNOWN_NUMBER = "Unbekannt"
 
@@ -81,3 +81,58 @@ class CallTracker:
         if event.get("dialstatus") == "ANSWER" and not call["answered"]:
             call["answered"] = True
             self._callback("answered", dict(call))
+
+
+class UnrungCalls:
+    """Erkennt eingehende Anrufe, bei denen gar kein Telefon klingeln konnte.
+
+    Dann gibt es kein Wahl-Ereignis. Ein eingehender Kanal läuft im Wählplan des
+    Anschlusses und endet dort in der Endung "h". Kanäle, die die Anlage selbst zum
+    Anschluss aufbaut, durchlaufen keinen Wählplan.
+    """
+
+    def __init__(self, callback: Callable[[dict[str, Any]], None]) -> None:
+        self._callback = callback
+        self._dialed: set[str] = set()
+
+    def handle(self, event: dict[str, Any]) -> None:
+        """Verarbeite ein Ereignis der Anlage."""
+        kind = event.get("type")
+        if kind == "Dial":
+            for side in ("caller", "peer"):
+                channel_id = (event.get(side) or {}).get("id")
+                if channel_id:
+                    self._dialed.add(channel_id)
+            return
+        if kind != "ChannelDestroyed":
+            return
+        channel = event.get("channel") or {}
+        channel_id = channel.get("id")
+        if channel_id in self._dialed:
+            self._dialed.discard(channel_id)
+            return
+        endpoint = _endpoint_kind(channel)
+        dialplan = channel.get("dialplan") or {}
+        if (
+            not endpoint
+            or endpoint[0] != "trunk"
+            or not str(dialplan.get("context", "")).startswith(TRUNK_CONTEXT_PREFIX)
+            or dialplan.get("exten") != "h"
+        ):
+            return
+        info = channel.get("caller") or {}
+        number = (info.get("number") or "").strip()
+        if number.lower() in ("", "anonymous", "unknown"):
+            number = UNKNOWN_NUMBER
+        name = (info.get("name") or "").strip()
+        if name == number or name.lower() in ("anonymous", "unknown"):
+            name = ""
+        self._callback(
+            {
+                "number": number,
+                "name": name,
+                "trunk": endpoint[1],
+                "called": "",
+                "answered": False,
+            }
+        )

@@ -1,5 +1,5 @@
 /* SIP HomePBX – Telefon-Karte für das Dashboard. Findet die Entitäten selbst (Plattform sip_homepbx). */
-const VERSION = "0.24.0";
+const VERSION = "0.25.0";
 const DOMAIN = "sip_homepbx";
 const TABS = [
   ["home", "Übersicht", "mdi:phone"],
@@ -242,7 +242,7 @@ audio{width:100%}
     const v = type === "password" || s.state === "unknown" || s.state === "unavailable" ? "" : s.state;
     const ph = type === "password" ? "neue PIN eingeben" : "";
     const input = area
-      ? `<textarea class="w" rows="3" data-a="set" data-id="${id}">${esc(v)}</textarea>`
+      ? `<textarea class="w" rows="3" ${s.attributes.max ? `maxlength="${s.attributes.max}"` : ""} data-a="set" data-id="${id}">${esc(v)}</textarea>`
       : `<input class="${wide ? "w" : ""}" data-a="set" data-id="${id}" type="${type}" value="${esc(v)}" placeholder="${ph}" ${wide ? "" : 'style="width:55%;min-width:0"'}>`;
     return wide || area
       ? `<div class="row col"><b>${esc(label)}</b>${input}</div>`
@@ -381,7 +381,7 @@ ${playing ? `<div data-audio="${esc(m.id)}" style="width:100%"></div>` : ""}</di
     const ex = this._extensions();
     let h = `<div><h3><ha-icon icon="mdi:phone-forward"></ha-icon>Rufumleitung</h3><div class="sec">${s("forward", "Rufumleitung", "Wenn niemand abnimmt")}${this._field("forward_number", "Zielnummer", { type: "tel" })}${this._num("forward_after", "Wartezeit")}</div></div>
 <div><h3><ha-icon icon="mdi:phone-dial"></ha-icon>Fernwahl</h3><div class="sec">${s("dial", "Fernwahl", "Von erlaubten Handynummern per PIN")}${this._field("dial_numbers", "Erlaubte Nummern", { area: true })}${this._field("dial_pin", "PIN ändern", { type: "password" })}</div></div>
-<div><h3><ha-icon icon="mdi:shield-lock-outline"></ha-icon>Sperren</h3><div class="sec">${this._sosWarn(false)}${s("allow_international", "Ausland erlauben")}${s("allow_premium", "Teure Nummern erlauben", "0900, 0137, 0190")}${s("allow_emergency", "Notruf 110/112 erlauben")}</div></div>
+<div><h3><ha-icon icon="mdi:shield-lock-outline"></ha-icon>Sperren</h3><div class="sec">${this._sosWarn(false)}${s("allow_international", "Ausland erlauben")}${s("allow_premium", "Teure Nummern erlauben", "0900, 0137, 0190, 118")}${s("allow_emergency", "Notruf 110/112 erlauben")}</div></div>
 <div><h3><ha-icon icon="mdi:phone-hangup"></ha-icon>Absender</h3><div class="sec">${s("hide_number", "Rufnummer unterdrücken", "Ausgehende Anrufe ohne Absendernummer")}</div></div>
 <div><h3><ha-icon icon="mdi:phone-settings"></ha-icon>Nebenstellen verwalten</h3><div class="sec">`;
     const qr = this._st(this._one("setup_qr"));
@@ -498,7 +498,7 @@ ${playing ? `<div data-audio="${esc(m.id)}" style="width:100%"></div>` : ""}</di
     this._sheet(`<h3>${esc(c.name || c.nummer)}</h3><p>${esc(c.nummer)}</p>
 <button id="m1">Zurückrufen</button><button class="ghost" id="m2">Kontakt speichern</button><button class="ghost danger" id="m3">Nummer sperren</button><button class="ghost" id="m0">Schließen</button>`, (dlg, close) => {
       dlg.querySelector("#m0").onclick = close;
-      dlg.querySelector("#m1").onclick = () => { close(); this._dialog("Anrufen", [{ label: "Von Nebenstelle", type: "ext", req: 1 }, { label: "Rufnummer", type: "tel", value: c.nummer, req: 1 }], "Anrufen", ([x, n]) => this._svc("call", { extension: x, number: n }), { busy: "Wird gewählt …", contacts: true }); };
+      dlg.querySelector("#m1").onclick = () => { close(); this._dialog("Anrufen", [{ label: "Von Nebenstelle", type: "ext", value: this._extensions().find((x) => x.state === "idle")?.num, req: 1 }, { label: "Rufnummer", type: "tel", value: c.nummer, req: 1 }], "Anrufen", ([x, n]) => this._svc("call", { extension: x, number: n }), { busy: "Wird gewählt …", contacts: true }); };
       dlg.querySelector("#m2").onclick = () => { close(); this._dialog("Kontakt speichern", [{ label: "Name", value: c.name || "", req: 1 }, { label: "Rufnummer", type: "tel", value: c.nummer, req: 1 }], "Speichern", ([n, r]) => this._svc("phonebook_set", { name: n, number: r }), { busy: "Wird gespeichert …" }); };
       const b = dlg.querySelector("#m3");
       b.onclick = async () => { if (b.disabled) return; b.disabled = true; b.textContent = "Wird gesperrt …"; if (await this._svc("block_add", { number: c.nummer })) close(); else { b.disabled = false; b.textContent = "Nummer sperren"; } };
@@ -524,7 +524,8 @@ ${playing ? `<div data-audio="${esc(m.id)}" style="width:100%"></div>` : ""}</di
     const el = e.target.closest("[data-a]");
     if (!el) return;
     const id = el.dataset.id, a = el.dataset.a;
-    const fail = (err) => this._toast(err.message);
+    // Fehlgeschlagen: Meldung zeigen und den wirklichen Stand wieder anzeigen
+    const fail = (err) => { this._toast((err && err.message) || String(err)); this._sig = ""; if (el.blur) el.blur(); this._pending = false; this._render(); };
     if (a === "toggle") await this._hass.callService("homeassistant", el.checked ? "turn_on" : "turn_off", { entity_id: id }).catch(fail);
     else if (a === "set") {
       if (el.type === "password" && !el.value) return;

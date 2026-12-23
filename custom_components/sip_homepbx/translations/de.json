@@ -237,7 +237,8 @@
       "no_supervisor": "Das geht nur mit Home Assistant OS oder Supervised. Bitte in der App eintragen.",
       "app_missing": "Die App SIP HomePBX ist nicht installiert.",
       "app_unreachable": "Die App ist gerade nicht erreichbar.",
-      "invalid_ext": "Nur Ziffern, 2 bis 6 Stellen."
+      "invalid_ext": "Nur Ziffern, 2 bis 6 Stellen.",
+      "extension_reserved": "110, 112 und 115 dürfen keine Nebenstelle sein."
     },
     "abort": {
       "no_trunks": "Es ist kein Anschluss eingerichtet.",
@@ -326,6 +327,15 @@
     },
     "number_not_blocked": {
       "message": "Diese Nummer ist nicht gesperrt."
+    },
+    "extension_exists": {
+      "message": "Diese Nebenstelle gibt es schon. Nimm eine andere Nummer oder ändere sie unter Einrichten."
+    },
+    "extension_reserved": {
+      "message": "110, 112 und 115 dürfen keine Nebenstelle sein."
+    },
+    "extension_offline": {
+      "message": "Diese Nebenstelle ist gerade nicht angemeldet."
     }
   },
   "selector": {

@@ -42,6 +42,7 @@ from .app_setup import (
     async_set_debug,
 )
 from .api import AriAuthError, AriClient, AriConnectionError
+from .cleanup import async_forget_extension
 from .const import (
     CONF_NOTIFY_ENTITIES,
     CONF_NOTIFY_OFFLINE,
@@ -51,6 +52,7 @@ from .const import (
     CONF_TTS_ENTITY,
     DEFAULT_PORT,
     DOMAIN,
+    RESERVED_NUMBERS,
 )
 from .notifier import notify_services
 from .providers import NEEDS_HOST, PROVIDERS, provider_hint
@@ -182,6 +184,8 @@ class SipHomePbxOptionsFlow(OptionsFlowWithReload):
             name = user_input["name"].strip()
             if not re.fullmatch(r"[0-9]{2,6}", name):
                 errors["name"] = "invalid_ext"
+            elif name in RESERVED_NUMBERS:
+                errors["name"] = "extension_reserved"
             else:
                 try:
                     await async_save_extension(
@@ -223,6 +227,9 @@ class SipHomePbxOptionsFlow(OptionsFlowWithReload):
                 await async_remove_extension(self.hass, user_input["name"])
             except AppSetupError as err:
                 return self.async_abort(reason=str(err))
+            await async_forget_extension(
+                self.hass, self.config_entry, user_input["name"]
+            )
             return self.async_create_entry(data=dict(self.config_entry.options))
         return self.async_show_form(
             step_id="ext_remove",

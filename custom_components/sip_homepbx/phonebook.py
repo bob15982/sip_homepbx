@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from collections.abc import Callable
 import re
-from typing import Any
 
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.storage import Store
@@ -57,6 +56,10 @@ class Phonebook:
     def _save(self) -> None:
         self._store.async_delay_save(lambda: {"entries": self.entries}, 2)
         self._on_change()
+
+    async def async_flush(self) -> None:
+        """Sofort speichern (vor dem Neuladen)."""
+        await self._store.async_save({"entries": self.entries})
 
     def set(self, name: str, number: str) -> bool:
         """Speichere einen Eintrag (überschreibt die gleiche Nummer). False bei ungültiger Eingabe."""

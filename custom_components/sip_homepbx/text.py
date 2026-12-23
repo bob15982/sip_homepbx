@@ -11,7 +11,7 @@ from . import PbxConfigEntry
 from .const import DOMAIN
 from .dial import PIN_MAX_LENGTH, PIN_MIN_LENGTH, DialEntity, clean_numbers, clean_pin
 from .forward import ForwardEntity, clean_number
-from .voicemail import VoicemailEntity
+from .voicemail import MAX_TEXT, VoicemailEntity
 
 
 async def async_setup_entry(
@@ -117,7 +117,7 @@ class VoicemailText(VoicemailEntity, TextEntity):
     _attr_icon = "mdi:text-to-speech"
     _attr_mode = TextMode.TEXT
     _attr_native_min = 5
-    _attr_native_max = 300
+    _attr_native_max = MAX_TEXT
 
     def __init__(self, coordinator, entry_id: str) -> None:
         super().__init__(coordinator, entry_id, "text")

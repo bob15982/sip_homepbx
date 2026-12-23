@@ -34,10 +34,18 @@ class CallRules:
         self.blocked = [n for n in data.get("blocked", []) if re.fullmatch(r"[0-9]{2,20}", str(n))]
 
     def _save(self) -> None:
-        self._store.async_delay_save(
-            lambda: {"dnd": sorted(self.dnd), "blocked": self.blocked}, 1
-        )
+        self._store.async_delay_save(self._data, 1)
         self._on_change()
+
+    def _data(self) -> dict:
+        return {"dnd": sorted(self.dnd), "blocked": self.blocked}
+
+    async def async_flush(self) -> None:
+        """Sofort speichern (vor dem Neuladen)."""
+        await self._store.async_save(self._data())
+
+    def is_blocked(self, number: str) -> bool:
+        return normalize(number) in self.blocked
 
     def set_dnd(self, ext: str, on: bool) -> None:
         (self.dnd.add if on else self.dnd.discard)(ext)

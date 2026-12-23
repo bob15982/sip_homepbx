@@ -10,13 +10,14 @@ from homeassistant.components import persistent_notification
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed
+from homeassistant.helpers.debounce import Debouncer
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 
 from . import diagnose
 from .notifier import async_notify_text
 from .app_setup import async_get_extensions
 from .calllog import CallLog
-from .phonebook import Phonebook
+from .phonebook import Phonebook, normalize
 from .callrules import BLOCK_LIST_VARIABLE, DND_VARIABLE, CallRules
 from .voicemail import AnsweringMachine, describe
 from .blocks import BLOCK_VARIABLES, HIDE_VARIABLE, BlockSettings
@@ -31,6 +32,7 @@ from .const import (
     CONF_TTS_ENTITY,
     EVENT_VOICEMAIL,
     FORWARD_VARIABLE,
+    REFRESH_DELAY_SECONDS,
     VOICEMAIL_TAG,
     VOICEMAIL_VARIABLE,
     SCAN_INTERVAL_SECONDS,
@@ -57,12 +59,17 @@ class PbxCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             config_entry=entry,
             name=DOMAIN,
             update_interval=timedelta(seconds=SCAN_INTERVAL_SECONDS),
+            request_refresh_debouncer=Debouncer(
+                hass, _LOGGER, cooldown=REFRESH_DELAY_SECONDS, immediate=False
+            ),
         )
         self.client = client
         self.forward = ForwardSettings(hass, entry.entry_id)
         self.dial = DialSettings(hass, entry.entry_id)
         self.blocks = BlockSettings(hass, entry.entry_id)
-        self.calllog = CallLog(hass, entry.entry_id, self.async_update_listeners)
+        self.calllog = CallLog(
+            hass, entry.entry_id, self.async_update_listeners, self._is_forward
+        )
         self.phonebook = Phonebook(hass, entry.entry_id, self.async_update_listeners)
         self.rules = CallRules(hass, entry.entry_id, self.async_update_listeners)
         self.voicemail = AnsweringMachine(hass, entry.entry_id, self.async_update_listeners)
@@ -190,6 +197,16 @@ class PbxCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             raise
         except AriConnectionError as err:
             _LOGGER.debug("Rufumleitung konnte nicht gemeldet werden: %s", err)
+
+    def _is_forward(self, number: str) -> bool:
+        """Ist das die Zielnummer der eingeschalteten Rufumleitung?"""
+        return self.forward.enabled and normalize(number) == normalize(self.forward.number)
+
+    def is_screened(self, number: str) -> bool:
+        """Gesperrte Anrufer und Anrufer der Fernwahl zählen nicht als verpasst."""
+        return self.rules.is_blocked(number) or (
+            self.dial.enabled and normalize(number) in self.dial.numbers
+        )
 
     def tts_entity(self) -> str | None:
         return (self.config_entry.options or {}).get(CONF_TTS_ENTITY)

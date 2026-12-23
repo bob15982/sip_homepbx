@@ -237,7 +237,8 @@
       "no_supervisor": "This needs Home Assistant OS or Supervised. Please enter it in the app.",
       "app_missing": "The SIP HomePBX app is not installed.",
       "app_unreachable": "The app is not reachable right now.",
-      "invalid_ext": "Digits only, 2 to 6 characters."
+      "invalid_ext": "Digits only, 2 to 6 characters.",
+      "extension_reserved": "110, 112 and 115 cannot be used as an extension."
     },
     "abort": {
       "no_trunks": "No line is set up.",
@@ -326,6 +327,15 @@
     },
     "number_not_blocked": {
       "message": "This number is not blocked."
+    },
+    "extension_exists": {
+      "message": "This extension already exists. Use another number or change it in the integration options."
+    },
+    "extension_reserved": {
+      "message": "110, 112 and 115 cannot be used as an extension."
+    },
+    "extension_offline": {
+      "message": "This extension is not registered right now."
     }
   },
   "selector": {

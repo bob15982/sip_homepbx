@@ -1,5 +1,19 @@
 # Änderungen
 
+## 0.25.0
+- Behoben: Anrufe, bei denen kein Telefon klingeln konnte (alle Nebenstellen offline oder auf "Nicht stören"), stehen jetzt als verpasst in der Anrufliste und werden gemeldet. Gesperrte Anrufer zählen nicht dazu.
+- Behoben: Schlägt das Umschalten in der Telefon-Karte fehl, zeigt der Schalter wieder den wirklichen Stand.
+- Behoben: Neue Nachrichten auf dem Anrufbeantworter werden erst gemeldet, wenn die Aufnahme fertig ist.
+- Behoben: Eine gelöschte und mit gleicher Nummer neu angelegte Nebenstelle bekommt ihre Entitäten sofort wieder. "Nicht stören" wird beim Löschen mit entfernt.
+- Behoben: "Nebenstelle anlegen" überschreibt keine vorhandene Nebenstelle mehr. 110, 112 und 115 sind als Nebenstelle nicht erlaubt.
+- Behoben: Beim Neuladen der Integration gehen gerade erst gespeicherte Anrufe, Kontakte und Regeln nicht mehr verloren.
+- Behoben: Umgeleitete Anrufe stehen auch dann richtig in der Anrufliste, wenn vorher kein Telefon klingeln konnte.
+- Schneller: Gespräche und An- oder Abmeldungen erscheinen nach etwa einer Sekunde statt nach bis zu 30 Sekunden.
+- Geändert: "Nebenstelle abgemeldet" wird nur noch gemeldet, wenn die Nebenstelle seit dem Start schon einmal angemeldet war.
+- Geändert: Der Ansagetext ist auf 255 Zeichen begrenzt (mehr lässt Home Assistant nicht zu).
+- Klarere Meldung beim Anrufen von einer abgemeldeten Nebenstelle.
+- Für alle klingelnden Geräte, 115, 116117 und Ortsnummern wird die Asterisk-App ab Version 0.13.0 gebraucht.
+
 ## 0.24.0
 - Telefon-Karte überarbeitet.
 - Fehler behoben: Schalter blockieren das Neuzeichnen nicht mehr, die Wiedergabe von Nachrichten läuft bei Zustandsänderungen weiter, Doppeltipp löst Dialoge nur einmal aus, "Unbekannt" wird nicht als Rückruf angeboten, bei nicht erreichbarer Anlage wird das klar angezeigt und Bedienfelder sind gesperrt, Kartenversion und Integrationsversion stimmen überein.

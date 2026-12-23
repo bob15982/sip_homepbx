@@ -48,10 +48,15 @@ class CallLog:
     """Verfolgt Gespräche über die Wahl-Ereignisse der Anlage und speichert die letzten."""
 
     def __init__(
-        self, hass: HomeAssistant, entry_id: str, on_change: Callable[[], None]
+        self,
+        hass: HomeAssistant,
+        entry_id: str,
+        on_change: Callable[[], None],
+        is_forward: Callable[[str], bool],
     ) -> None:
         self._store: Store[dict] = Store(hass, STORAGE_VERSION, f"{DOMAIN}.calllog_{entry_id}")
         self._on_change = on_change
+        self._is_forward = is_forward
         self.entries: list[dict[str, Any]] = []
         self._active: dict[str, dict[str, Any]] = {}
 
@@ -80,7 +85,7 @@ class CallLog:
                 direction, number, ext = OUTGOING, _dialed(event), c_kind[1]
             elif c_kind[0] == "ext":
                 direction, number, ext = INTERNAL, p_kind[1], c_kind[1]
-            elif p_kind[0] == "ext":
+            elif p_kind[0] == "ext" or self._is_forward(_dialed(event)):
                 number = ((caller.get("caller") or {}).get("number") or "").strip()
                 if number.lower() in ("", "anonymous", "unknown"):
                     number = "Unbekannt"
@@ -95,8 +100,9 @@ class CallLog:
                 "_answered_at": None,
             }
             self._active[cid] = call
-        elif call["richtung"] == INCOMING and p_kind[0] == "trunk":
-            call["_forward"] = _dialed(event)  # Rufumleitung nach außen
+        if call["richtung"] == INCOMING and p_kind[0] == "trunk":
+            # Rufumleitung nach außen (die Nummer steht nur im ersten Ereignis)
+            call.setdefault("_forward", _dialed(event))
         if status == "ANSWER" and call["_answered_at"] is None:
             call["_answered_at"] = time.monotonic()
             if call["richtung"] == INCOMING:
@@ -114,6 +120,25 @@ class CallLog:
         call["dauer"] = round(time.monotonic() - answered_at) if answered_at else 0
         if answered_at is None and call["richtung"] == INCOMING:
             call["richtung"] = MISSED
+        self._add(call)
+
+    def add_missed(self, number: str) -> None:
+        """Trage einen Anruf nach, bei dem kein Telefon klingeln konnte."""
+        self._add(
+            {
+                "zeit": dt_util.now().isoformat(timespec="seconds"),
+                "richtung": MISSED,
+                "nummer": number,
+                "nebenstelle": "",
+                "dauer": 0,
+            }
+        )
+
+    async def async_flush(self) -> None:
+        """Sofort speichern (vor dem Neuladen)."""
+        await self._store.async_save({"entries": self.entries})
+
+    def _add(self, call: dict[str, Any]) -> None:
         self.entries.insert(0, call)
         del self.entries[MAX_ENTRIES:]
         self._store.async_delay_save(lambda: {"entries": self.entries}, SAVE_DELAY_SECONDS)

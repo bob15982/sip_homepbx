@@ -24,15 +24,24 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .api import AriClient, AriError
 from .app_setup import AppSetupError, async_remove_extension, async_save_extension
-from .calls import CallTracker
-from .const import DOMAIN, EVENT_CALL, EVENTS_APP, PLATFORMS
+from .calls import CallTracker, UnrungCalls
+from .cleanup import async_forget_extension
+from .const import (
+    DOMAIN,
+    EVENT_CALL,
+    EVENTS_APP,
+    PLATFORMS,
+    REFRESH_EVENTS,
+    RESERVED_NUMBERS,
+    STATE_OFFLINE,
+)
 from .coordinator import PbxCoordinator
 from .notifier import async_notify_call
 from .provision import ProvisionStore, ProvisionView, async_create_qr
-from .voicemail import BASE_DIR, MESSAGES_DIR, VoicemailView, async_tts_to_wav
+from .voicemail import BASE_DIR, VoicemailView, async_tts_to_wav
 from .watcher import ExtensionWatcher
 
-CARD_VERSION = "0.24.0"
+CARD_VERSION = "0.25.0"
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -67,13 +76,19 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
             raise ServiceValidationError(
                 translation_domain=DOMAIN, translation_key="invalid_extension"
             )
+        if number in RESERVED_NUMBERS:
+            raise ServiceValidationError(
+                translation_domain=DOMAIN, translation_key="extension_reserved"
+            )
         if password and len(password) < 8:
             raise ServiceValidationError(
                 translation_domain=DOMAIN, translation_key="password_short"
             )
         try:
             await async_save_extension(
-                hass, {"name": number, "label": label, "password": password}
+                hass,
+                {"name": number, "label": label, "password": password},
+                create_only=True,
             )
         except AppSetupError as err:
             raise ServiceValidationError(
@@ -117,23 +132,12 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
             raise ServiceValidationError(
                 translation_domain=DOMAIN, translation_key=str(err)
             ) from err
-        store = hass.data[DOMAIN]["provision"]
-        if store.ext == ext:
-            store.clear()
-        # Gerät samt Entitäten in Home Assistant mit entfernen.
-        devices = dr.async_get(hass)
         for entry in hass.config_entries.async_entries(DOMAIN):
-            device = devices.async_get_device(
-                identifiers={(DOMAIN, f"{entry.entry_id}_{ext}")}
-            )
-            if device:
-                devices.async_update_device(
-                    device.id, remove_config_entry_id=entry.entry_id
-                )
+            await async_forget_extension(hass, entry, ext)
 
     def _phonebook():
         for entry in hass.config_entries.async_entries(DOMAIN):
-            if entry.runtime_data:
+            if getattr(entry, "runtime_data", None):
                 return entry.runtime_data.phonebook
         raise ServiceValidationError(
             translation_domain=DOMAIN, translation_key="not_loaded"
@@ -162,7 +166,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     hass.services.async_register(DOMAIN, SERVICE_REMOVE_EXTENSION, remove_extension)
     def _machine():
         for entry in hass.config_entries.async_entries(DOMAIN):
-            if entry.runtime_data:
+            if getattr(entry, "runtime_data", None):
                 return entry.runtime_data.voicemail
         raise ServiceValidationError(
             translation_domain=DOMAIN, translation_key="not_loaded"
@@ -209,7 +213,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
 
     def _coordinator() -> PbxCoordinator:
         for entry in hass.config_entries.async_entries(DOMAIN):
-            if entry.runtime_data:
+            if getattr(entry, "runtime_data", None):
                 return entry.runtime_data
         raise ServiceValidationError(
             translation_domain=DOMAIN, translation_key="not_loaded"
@@ -226,6 +230,10 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     async def call_service(call: ServiceCall) -> None:
         coordinator = _coordinator()
         ext = _extension(call.data.get("extension"), coordinator)
+        if coordinator.data["extensions"][ext] == STATE_OFFLINE:
+            raise ServiceValidationError(
+                translation_domain=DOMAIN, translation_key="extension_offline"
+            )
         number = re.sub(r"[^\d+*#]", "", str(call.data.get("number", "")))
         if not number:
             raise ServiceValidationError(
@@ -372,9 +380,22 @@ async def async_setup_entry(hass: HomeAssistant, entry: PbxConfigEntry) -> bool:
 
     tracker = CallTracker(on_call)
 
+    def on_unrung(call: dict[str, Any]) -> None:
+        """Anruf, bei dem kein Telefon klingeln konnte (alle offline oder "Nicht stören")."""
+        if coordinator.is_screened(call["number"]):
+            return
+        coordinator.calllog.add_missed(call["number"])
+        on_call("missed", call)
+
+    unrung = UnrungCalls(on_unrung)
+
     def on_event(event: dict[str, Any]) -> None:
         tracker.handle(event)
         coordinator.calllog.handle(event)
+        unrung.handle(event)
+        if event.get("type") in REFRESH_EVENTS:
+            # Anzeige sofort nachziehen, nicht erst bei der nächsten Abfrage
+            hass.async_create_task(coordinator.async_request_refresh())
 
     entry.async_create_background_task(
         hass,
@@ -386,7 +407,14 @@ async def async_setup_entry(hass: HomeAssistant, entry: PbxConfigEntry) -> bool:
 
 async def async_unload_entry(hass: HomeAssistant, entry: PbxConfigEntry) -> bool:
     """Entlade die Integration (nötig zum Neuladen nach Einstellungen)."""
-    return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+    unloaded = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+    if unloaded:
+        # Verzögert gespeicherte Änderungen sichern, bevor alles neu eingelesen wird
+        coordinator = entry.runtime_data
+        await coordinator.calllog.async_flush()
+        await coordinator.phonebook.async_flush()
+        await coordinator.rules.async_flush()
+    return unloaded
 
 
 async def async_remove_config_entry_device(
@@ -399,10 +427,11 @@ async def async_remove_config_entry_device(
         if ident == entry.entry_id or ident.startswith(f"{entry.entry_id}_trunk_"):
             return False
         ext = ident.removeprefix(f"{entry.entry_id}_")
-        data = entry.runtime_data.data if entry.runtime_data else None
-        if data and ext in data["extensions"]:
+        coordinator = getattr(entry, "runtime_data", None)
+        if coordinator and ext in coordinator.data["extensions"]:
             try:
                 await async_remove_extension(hass, ext)
             except AppSetupError:
                 return False
+        await async_forget_extension(hass, entry, ext, remove_device=False)
     return True

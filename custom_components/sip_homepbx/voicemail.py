@@ -6,6 +6,7 @@ import asyncio
 import logging
 import os
 import re
+import time
 from datetime import datetime
 from typing import TYPE_CHECKING, Any, Callable
 
@@ -34,6 +35,8 @@ DEFAULT_TEXT = (
     "Bitte hinterlassen Sie nach dem Signalton eine Nachricht."
 )
 MAX_MESSAGES = 200
+MAX_TEXT = 255  # mehr erlaubt Home Assistant als Zustand nicht
+RECORDING_SECONDS = 6  # so lange unverändert: Aufnahme ist fertig (die Anlage schreibt alle 2 s)
 _NAME = re.compile(r"^(\d+)-([\w+]+)\.wav$")
 
 
@@ -62,7 +65,7 @@ class AnsweringMachine:
             after = AB_DEFAULT_SECONDS
         self.after = min(max(after, AB_MIN_SECONDS), AB_MAX_SECONDS)
         self.greeting = data.get("greeting") if data.get("greeting") in GREETING_MODES else "standard"
-        self.text = str(data.get("text") or DEFAULT_TEXT)[:300]
+        self.text = str(data.get("text") or DEFAULT_TEXT)[:MAX_TEXT]
 
     async def async_save(self) -> None:
         await self._store.async_save(
@@ -96,9 +99,12 @@ class AnsweringMachine:
             if not match:
                 continue
             try:
-                size = os.path.getsize(os.path.join(MESSAGES_DIR, name))
+                info = os.stat(os.path.join(MESSAGES_DIR, name))
             except OSError:
                 continue
+            if 0 <= time.time() - info.st_mtime < RECORDING_SECONDS:
+                continue  # wird gerade noch aufgenommen
+            size = info.st_size
             number = "" if match.group(2) == "unbekannt" else match.group(2)
             result.append(
                 {
@@ -226,7 +232,8 @@ class VoicemailView(HomeAssistantView):
         if not _NAME.match(name):
             return web.Response(status=404)
         path = os.path.join(MESSAGES_DIR, name)
-        if not os.path.isfile(path):
+        hass: HomeAssistant = request.app["hass"]
+        if not await hass.async_add_executor_job(os.path.isfile, path):
             return web.Response(status=404)
         return web.FileResponse(path, headers={"Content-Type": "audio/wav"})
 

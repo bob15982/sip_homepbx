@@ -113,11 +113,13 @@ async def async_get_extensions(hass: HomeAssistant) -> list[dict[str, Any]]:
     return [{k: v for k, v in e.items() if k != "password"} for e in exts]
 
 
-async def async_save_extension(hass: HomeAssistant, ext: dict[str, Any]) -> None:
+async def async_save_extension(
+    hass: HomeAssistant, ext: dict[str, Any], create_only: bool = False
+) -> None:
     """Lege eine Nebenstelle an oder ändere sie, dann die App neu starten.
 
     Bleibt das Passwort leer, bleibt das bisherige erhalten. Gibt es keines,
-    erzeugt die App eines.
+    erzeugt die App eines. Mit create_only wird keine vorhandene überschrieben.
     """
     manager = await _manager(hass)
     try:
@@ -125,6 +127,8 @@ async def async_save_extension(hass: HomeAssistant, ext: dict[str, Any]) -> None
         options = dict(info.options or {})
         exts = [dict(e) for e in options.get("extensions") or []]
         old = next((e for e in exts if e.get("name") == ext["name"]), None)
+        if create_only and old is not None:
+            raise AppSetupError("extension_exists")
         new = {k: v for k, v in ext.items() if v not in (None, "")}
         if "password" not in new and old is not None and old.get("password"):
             new["password"] = old["password"]
@@ -135,6 +139,8 @@ async def async_save_extension(hass: HomeAssistant, ext: dict[str, Any]) -> None
         options["extensions"] = exts
         await manager.async_set_addon_options(options)
         await manager.async_restart_addon()
+    except AppSetupError:
+        raise
     except Exception as err:  # noqa: BLE001
         _LOGGER.warning("Nebenstelle konnte nicht gespeichert werden: %s", err)
         raise AppSetupError("save_failed") from err
