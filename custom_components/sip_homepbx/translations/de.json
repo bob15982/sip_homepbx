@@ -65,6 +65,9 @@
       },
       "phonebook": {
         "name": "Telefonbuch"
+      },
+      "voicemail_messages": {
+        "name": "Anrufbeantworter Nachrichten"
       }
     },
     "switch": {
@@ -85,6 +88,9 @@
       },
       "hide_number": {
         "name": "Rufnummer unterdrücken"
+      },
+      "voicemail": {
+        "name": "Anrufbeantworter"
       }
     },
     "text": {
@@ -96,11 +102,17 @@
       },
       "dial_numbers": {
         "name": "Fernwahl erlaubte Nummern (mehrere mit Komma trennen)"
+      },
+      "voicemail_text": {
+        "name": "Anrufbeantworter Ansagetext"
       }
     },
     "number": {
       "forward_after": {
         "name": "Rufumleitung Wartezeit"
+      },
+      "voicemail_after": {
+        "name": "Anrufbeantworter Wartezeit"
       }
     },
     "button": {
@@ -111,6 +123,15 @@
     "image": {
       "setup_qr": {
         "name": "Handy-Einrichtung (QR-Code)"
+      }
+    },
+    "select": {
+      "voicemail_greeting": {
+        "name": "Anrufbeantworter Ansage",
+        "state": {
+          "standard": "Standardansage",
+          "own": "Eigene Aufnahme"
+        }
       }
     }
   },
@@ -272,6 +293,12 @@
     },
     "phonebook_not_found": {
       "message": "Diesen Kontakt gibt es nicht."
+    },
+    "voicemail_not_found": {
+      "message": "Diese Nachricht gibt es nicht."
+    },
+    "confirm_needed": {
+      "message": "Zum Löschen aller Nachrichten bitte die Bestätigung setzen."
     }
   },
   "selector": {
@@ -372,6 +399,34 @@
         "name_or_number": {
           "name": "Name oder Rufnummer",
           "description": "Der genaue Name oder die Rufnummer des Kontakts."
+        }
+      }
+    },
+    "voicemail_play": {
+      "name": "Nachricht abspielen",
+      "description": "Spielt eine Nachricht auf einem Lautsprecher ab. Ohne Angabe die neueste.",
+      "fields": {
+        "message": {
+          "name": "Nachricht (Nummer in der Liste, 1 = neueste)",
+          "description": "Nachricht (Nummer in der Liste, 1 = neueste)"
+        },
+        "media_player": {
+          "name": "Lautsprecher",
+          "description": "Lautsprecher"
+        }
+      }
+    },
+    "voicemail_delete": {
+      "name": "Nachricht löschen",
+      "description": "Löscht eine Nachricht oder mit \"all\" alle.",
+      "fields": {
+        "message": {
+          "name": "Nachricht (Nummer in der Liste oder \"all\")",
+          "description": "Nachricht (Nummer in der Liste oder \"all\")"
+        },
+        "confirm": {
+          "name": "Bestätigung (nur für \"all\")",
+          "description": "Bestätigung (nur für \"all\")"
         }
       }
     }

@@ -11,6 +11,7 @@ from . import PbxConfigEntry
 from .const import DOMAIN
 from .dial import PIN_MAX_LENGTH, PIN_MIN_LENGTH, DialEntity, clean_numbers, clean_pin
 from .forward import ForwardEntity, clean_number
+from .voicemail import VoicemailEntity
 
 
 async def async_setup_entry(
@@ -23,6 +24,7 @@ async def async_setup_entry(
             ForwardNumber(entry.runtime_data, entry.entry_id),
             DialPin(entry.runtime_data, entry.entry_id),
             DialNumbers(entry.runtime_data, entry.entry_id),
+            VoicemailText(entry.runtime_data, entry.entry_id),
         ]
     )
 
@@ -106,3 +108,24 @@ class DialNumbers(DialEntity, TextEntity):
         if not dial.numbers:
             dial.enabled = False
         await self._changed()
+
+
+class VoicemailText(VoicemailEntity, TextEntity):
+    """Text der Standardansage."""
+
+    _attr_translation_key = "voicemail_text"
+    _attr_icon = "mdi:text-to-speech"
+    _attr_mode = TextMode.TEXT
+    _attr_native_min = 5
+    _attr_native_max = 300
+
+    def __init__(self, coordinator, entry_id: str) -> None:
+        super().__init__(coordinator, entry_id, "text")
+
+    @property
+    def native_value(self) -> str:
+        return self.coordinator.voicemail.text
+
+    async def async_set_value(self, value: str) -> None:
+        self.coordinator.voicemail.text = value.strip()
+        await self._changed(regreet=True)

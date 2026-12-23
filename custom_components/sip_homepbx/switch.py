@@ -14,6 +14,7 @@ from .const import DOMAIN
 from .blocks import BLOCK_VARIABLES, BlockEntity
 from .dial import PIN_MIN_LENGTH, DialEntity
 from .forward import ForwardEntity
+from .voicemail import VoicemailEntity
 
 
 async def async_setup_entry(
@@ -24,6 +25,7 @@ async def async_setup_entry(
     async_add_entities(
         [
             ForwardSwitch(entry.runtime_data, entry.entry_id),
+            VoicemailSwitch(entry.runtime_data, entry.entry_id),
             DialSwitch(entry.runtime_data, entry.entry_id),
             HideNumberSwitch(entry.runtime_data, entry.entry_id),
             *(
@@ -139,4 +141,27 @@ class HideNumberSwitch(BlockEntity, SwitchEntity):
 
     async def async_turn_off(self, **kwargs: Any) -> None:
         self.coordinator.blocks.hide_number = False
+        await self._changed()
+
+
+class VoicemailSwitch(VoicemailEntity, SwitchEntity):
+    """Anrufbeantworter an/aus."""
+
+    _attr_translation_key = "voicemail"
+    _attr_icon = "mdi:voicemail"
+
+    def __init__(self, coordinator, entry_id: str) -> None:
+        super().__init__(coordinator, entry_id, "enabled")
+
+    @property
+    def is_on(self) -> bool:
+        return self.coordinator.voicemail.enabled
+
+    async def async_turn_on(self, **kwargs: Any) -> None:
+        machine = self.coordinator.voicemail
+        machine.enabled = True
+        await self._changed(regreet=True)
+
+    async def async_turn_off(self, **kwargs: Any) -> None:
+        self.coordinator.voicemail.enabled = False
         await self._changed()

@@ -30,6 +30,7 @@ async def async_setup_entry(
             ExtensionsOfflineSensor(coordinator, entry),
             CallLogSensor(coordinator, entry),
             PhonebookSensor(coordinator, entry),
+            VoicemailSensor(coordinator, entry),
         ]
     )
 
@@ -149,6 +150,34 @@ class PhonebookSensor(CoordinatorEntity[PbxCoordinator], SensorEntity):
     @property
     def extra_state_attributes(self) -> dict[str, list]:
         return {"eintraege": self.coordinator.phonebook.entries}
+
+
+class VoicemailSensor(CoordinatorEntity[PbxCoordinator], SensorEntity):
+    """Nachrichten: Zustand ist die Zahl der Nachrichten, die Liste steht im Attribut."""
+
+    _attr_has_entity_name = True
+    _attr_translation_key = "voicemail_messages"
+    _attr_icon = "mdi:message-voice"
+    _unrecorded_attributes = frozenset({"nachrichten"})
+
+    def __init__(self, coordinator: PbxCoordinator, entry: PbxConfigEntry) -> None:
+        super().__init__(coordinator)
+        self._attr_unique_id = f"{entry.entry_id}_voicemail_messages"
+        self._attr_device_info = DeviceInfo(identifiers={(DOMAIN, entry.entry_id)})
+
+    @property
+    def native_value(self) -> int:
+        return len(self.coordinator.voicemail.messages)
+
+    @property
+    def extra_state_attributes(self) -> dict[str, list]:
+        book = self.coordinator.phonebook
+        return {
+            "nachrichten": [
+                {**m, "name": book.name_for(m["nummer"]) or ""}
+                for m in self.coordinator.voicemail.messages
+            ]
+        }
 
 
 class ExtensionStatusSensor(CoordinatorEntity[PbxCoordinator], SensorEntity):

@@ -12,6 +12,7 @@ PLATFORMS: list[Platform] = [
     Platform.BUTTON,
     Platform.IMAGE,
     Platform.NUMBER,
+    Platform.SELECT,
     Platform.SENSOR,
     Platform.SWITCH,
     Platform.TEXT,
@@ -47,3 +48,7 @@ FORWARD_MAX_SECONDS = 300
 DIAL_VARIABLE = "HOMEPBX_DIAL"
 DIAL_FAIL_VARIABLE = "HOMEPBX_DIALFAIL"
 DIAL_LOCK_LIMIT = 6
+
+VOICEMAIL_VARIABLE = "HOMEPBX_AB"
+EVENT_VOICEMAIL = f"{DOMAIN}_voicemail"
+VOICEMAIL_TAG = "sip_homepbx_voicemail"

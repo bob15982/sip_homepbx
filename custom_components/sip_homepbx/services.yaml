@@ -72,3 +72,25 @@ phonebook_remove:
       example: Diana
       selector:
         text:
+voicemail_play:
+  fields:
+    message:
+      example: "1"
+      selector:
+        text:
+    media_player:
+      required: true
+      selector:
+        entity:
+          domain: media_player
+voicemail_delete:
+  fields:
+    message:
+      required: true
+      example: "1"
+      selector:
+        text:
+    confirm:
+      default: false
+      selector:
+        boolean:

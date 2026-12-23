@@ -65,6 +65,9 @@
       },
       "phonebook": {
         "name": "Phonebook"
+      },
+      "voicemail_messages": {
+        "name": "Answering machine messages"
       }
     },
     "switch": {
@@ -85,6 +88,9 @@
       },
       "hide_number": {
         "name": "Hide my number"
+      },
+      "voicemail": {
+        "name": "Answering machine"
       }
     },
     "text": {
@@ -96,11 +102,17 @@
       },
       "dial_numbers": {
         "name": "Remote dialing allowed numbers (separate several with commas)"
+      },
+      "voicemail_text": {
+        "name": "Answering machine greeting text"
       }
     },
     "number": {
       "forward_after": {
         "name": "Call forwarding wait time"
+      },
+      "voicemail_after": {
+        "name": "Answering machine delay"
       }
     },
     "button": {
@@ -111,6 +123,15 @@
     "image": {
       "setup_qr": {
         "name": "Phone setup (QR code)"
+      }
+    },
+    "select": {
+      "voicemail_greeting": {
+        "name": "Answering machine greeting",
+        "state": {
+          "standard": "Standard greeting",
+          "own": "Own recording"
+        }
       }
     }
   },
@@ -272,6 +293,12 @@
     },
     "phonebook_not_found": {
       "message": "This contact does not exist."
+    },
+    "voicemail_not_found": {
+      "message": "This message does not exist."
+    },
+    "confirm_needed": {
+      "message": "Please set the confirmation to delete all messages."
     }
   },
   "selector": {
@@ -372,6 +399,34 @@
         "name_or_number": {
           "name": "Name or phone number",
           "description": "The exact name or the phone number of the contact."
+        }
+      }
+    },
+    "voicemail_play": {
+      "name": "Play message",
+      "description": "Plays a message on a speaker. The newest one if none is given.",
+      "fields": {
+        "message": {
+          "name": "Message (number in the list, 1 = newest)",
+          "description": "Message (number in the list, 1 = newest)"
+        },
+        "media_player": {
+          "name": "Speaker",
+          "description": "Speaker"
+        }
+      }
+    },
+    "voicemail_delete": {
+      "name": "Delete message",
+      "description": "Deletes one message, or all with \"all\".",
+      "fields": {
+        "message": {
+          "name": "Message (number in the list or \"all\")",
+          "description": "Message (number in the list or \"all\")"
+        },
+        "confirm": {
+          "name": "Confirmation (only for \"all\")",
+          "description": "Confirmation (only for \"all\")"
         }
       }
     }

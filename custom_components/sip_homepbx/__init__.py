@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import timedelta
 import logging
 import re
 from typing import Any
@@ -13,6 +14,8 @@ from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
+from homeassistant.components.http.auth import async_sign_path
+from homeassistant.helpers.network import get_url
 from homeassistant.helpers.typing import ConfigType
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
@@ -23,6 +26,7 @@ from .const import DOMAIN, EVENT_CALL, EVENTS_APP, PLATFORMS
 from .coordinator import PbxCoordinator
 from .notifier import async_notify_call
 from .provision import ProvisionStore, ProvisionView, async_create_qr
+from .voicemail import MESSAGES_DIR, VoicemailView
 from .watcher import ExtensionWatcher
 
 _LOGGER = logging.getLogger(__name__)
@@ -36,6 +40,8 @@ SERVICE_CLEAR_QR = "clear_qr"
 SERVICE_REMOVE_EXTENSION = "remove_extension"
 SERVICE_PHONEBOOK_SET = "phonebook_set"
 SERVICE_PHONEBOOK_REMOVE = "phonebook_remove"
+SERVICE_VOICEMAIL_PLAY = "voicemail_play"
+SERVICE_VOICEMAIL_DELETE = "voicemail_delete"
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
@@ -144,6 +150,56 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     hass.services.async_register(DOMAIN, SERVICE_CREATE_QR, create_qr)
     hass.services.async_register(DOMAIN, SERVICE_CLEAR_QR, clear_qr)
     hass.services.async_register(DOMAIN, SERVICE_REMOVE_EXTENSION, remove_extension)
+    def _machine():
+        for entry in hass.config_entries.async_entries(DOMAIN):
+            if entry.runtime_data:
+                return entry.runtime_data.voicemail
+        raise ServiceValidationError(
+            translation_domain=DOMAIN, translation_key="not_loaded"
+        )
+
+    async def voicemail_play(call: ServiceCall) -> None:
+        machine = _machine()
+        message = machine.resolve(str(call.data.get("message") or ""))
+        if message is None:
+            raise ServiceValidationError(
+                translation_domain=DOMAIN, translation_key="voicemail_not_found"
+            )
+        path = async_sign_path(
+            hass,
+            f"/api/{DOMAIN}/voicemail/{message['id']}",
+            timedelta(minutes=10),
+        )
+        await hass.services.async_call(
+            "media_player",
+            "play_media",
+            {
+                "entity_id": call.data["media_player"],
+                "media_content_id": f"{get_url(hass)}{path}",
+                "media_content_type": "music",
+            },
+            blocking=True,
+        )
+
+    async def voicemail_delete(call: ServiceCall) -> None:
+        machine = _machine()
+        wanted = str(call.data.get("message") or "").strip()
+        if wanted != "all":
+            message = machine.resolve(wanted)
+            if message is None:
+                raise ServiceValidationError(
+                    translation_domain=DOMAIN, translation_key="voicemail_not_found"
+                )
+            wanted = message["id"]
+        elif not call.data.get("confirm"):
+            raise ServiceValidationError(
+                translation_domain=DOMAIN, translation_key="confirm_needed"
+            )
+        await machine.async_delete(wanted)
+
+    hass.services.async_register(DOMAIN, SERVICE_VOICEMAIL_PLAY, voicemail_play)
+    hass.services.async_register(DOMAIN, SERVICE_VOICEMAIL_DELETE, voicemail_delete)
+    hass.http.register_view(VoicemailView())
     hass.services.async_register(DOMAIN, SERVICE_PHONEBOOK_SET, phonebook_set)
     hass.services.async_register(DOMAIN, SERVICE_PHONEBOOK_REMOVE, phonebook_remove)
     hass.data.setdefault(DOMAIN, {})["provision"] = ProvisionStore()
@@ -166,6 +222,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: PbxConfigEntry) -> bool:
     await coordinator.blocks.async_load()
     await coordinator.calllog.async_load()
     await coordinator.phonebook.async_load()
+    await coordinator.voicemail.async_load()
     await coordinator.async_config_entry_first_refresh()
     entry.runtime_data = coordinator
 

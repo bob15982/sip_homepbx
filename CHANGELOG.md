@@ -1,5 +1,12 @@
 # Änderungen
 
+## 0.21.0
+- Neu: Anrufbeantworter. Nimmt niemand ab, spielt die Anlage nach einer einstellbaren Wartezeit (Standard 30 Sekunden) eine Ansage ab und nimmt eine Nachricht auf (bis zu 2 Minuten). Schalter, Wartezeit, Ansage und Ansagetext stehen als Entitäten und im Telefon-Dashboard bereit. Braucht die Asterisk-App ab Version 0.11.0.
+- Ansage: entweder Standardansage (Text frei änderbar, gesprochen mit der gewählten Sprachausgabe; braucht `ffmpeg`) oder eigene Aufnahme (am Telefon `*99` wählen, mit `*98` anhören).
+- Nachrichten: neuer Sensor „Anrufbeantworter Nachrichten“ (Anzahl, Liste im Attribut `nachrichten`), Meldung bei neuer Nachricht an Handy und Alexa, Ereignis `sip_homepbx_voicemail`. Dienste `voicemail_play` (auf Lautsprecher abspielen) und `voicemail_delete` (eine oder alle löschen).
+- Die Aufnahmen liegen in `/share/sip_homepbx/messages`.
+- Enthält 0.20.1 (`via_device_id`).
+
 ## 0.20.1
 - Technisch: Die Anlage wird beim Start als Gerät angelegt und die Nebenstellen und Anschlüsse hängen mit `via_device_id` daran. Das ersetzt `via_device`, das Home Assistant ab 2027.8 nicht mehr annimmt (die Warnung im Log verschwindet). Keine Änderung der Funktion.
 - Voraussetzung: Home Assistant 2026.8 oder neuer (`hacs.json`).

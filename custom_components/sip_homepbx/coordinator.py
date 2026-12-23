@@ -13,9 +13,11 @@ from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 
 from . import diagnose
+from .notifier import async_notify_text
 from .app_setup import async_get_extensions
 from .calllog import CallLog
 from .phonebook import Phonebook
+from .voicemail import AnsweringMachine, describe
 from .blocks import BLOCK_VARIABLES, HIDE_VARIABLE, BlockSettings
 from .dial import DialSettings
 from .forward import ForwardSettings
@@ -25,7 +27,11 @@ from .const import (
     DIAL_LOCK_LIMIT,
     DIAL_VARIABLE,
     DOMAIN,
+    CONF_TTS_ENTITY,
+    EVENT_VOICEMAIL,
     FORWARD_VARIABLE,
+    VOICEMAIL_TAG,
+    VOICEMAIL_VARIABLE,
     SCAN_INTERVAL_SECONDS,
     STATE_IDLE,
     STATE_IN_CALL,
@@ -57,6 +63,7 @@ class PbxCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self.blocks = BlockSettings(hass, entry.entry_id)
         self.calllog = CallLog(hass, entry.entry_id, self.async_update_listeners)
         self.phonebook = Phonebook(hass, entry.entry_id, self.async_update_listeners)
+        self.voicemail = AnsweringMachine(hass, entry.entry_id, self.async_update_listeners)
         self.hub_device_id: str | None = None
         self._trunk_alerts: set[str] = set()
         self._last_provider: dict[str, str | None] = {}
@@ -83,6 +90,7 @@ class PbxCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         except AriConnectionError:
             return {"connected": False, "version": version, "extensions": {}, "trunks": {}, "trunk_reg": {}, "calls": 0}
         await self.async_sync_forward()
+        await self.async_sync_voicemail()
         await self.async_sync_dial()
         await self.async_sync_blocks()
         extensions: dict[str, str] = {}
@@ -179,6 +187,30 @@ class PbxCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             raise
         except AriConnectionError as err:
             _LOGGER.debug("Rufumleitung konnte nicht gemeldet werden: %s", err)
+
+    def tts_entity(self) -> str | None:
+        return (self.config_entry.options or {}).get(CONF_TTS_ENTITY)
+
+    async def async_sync_voicemail(self) -> None:
+        """Bringe den Anrufbeantworter der Anlage auf den Stand in Home Assistant und melde neue Nachrichten."""
+        wanted = self.voicemail.wire_value()
+        try:
+            if await self.client.async_get_global(VOICEMAIL_VARIABLE) != wanted:
+                await self.client.async_set_global(VOICEMAIL_VARIABLE, wanted)
+        except AriAuthError:
+            raise
+        except AriConnectionError as err:
+            _LOGGER.debug("Anrufbeantworter konnte nicht gemeldet werden: %s", err)
+        for message in await self.voicemail.async_scan():
+            message["name"] = self.phonebook.name_for(message["nummer"]) or ""
+            self.hass.bus.async_fire(EVENT_VOICEMAIL, message)
+            await async_notify_text(
+                self.hass,
+                self.config_entry,
+                "Neue Nachricht",
+                describe(message),
+                f"{VOICEMAIL_TAG}_{message['id']}",
+            )
 
     async def async_sync_dial(self) -> None:
         """Bringe die Fernwahl der Anlage auf den Stand in Home Assistant."""
