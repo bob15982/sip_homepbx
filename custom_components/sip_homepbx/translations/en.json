@@ -151,6 +151,7 @@
           "trunk_provider": "Set up or change a line",
           "trunk_remove": "Remove a line",
           "ext_data": "Set up or change an extension",
+          "persons": "Create extensions for people",
           "ext_remove": "Remove an extension",
           "debug": "SIP log (troubleshooting)"
         }
@@ -227,6 +228,13 @@
         "data": {
           "sip_debug": "Turn SIP log on"
         }
+      },
+      "persons": {
+        "title": "Extensions for people",
+        "description": "Choose who gets their own extension. Each person gets the next free number and a strong password. The app restarts briefly afterwards. Then set up the phone with a QR code from the phone card.",
+        "data": {
+          "persons": "People"
+        }
       }
     },
     "error": {
@@ -238,7 +246,8 @@
       "app_missing": "The SIP HomePBX app is not installed.",
       "app_unreachable": "The app is not reachable right now.",
       "invalid_ext": "Digits only, 2 to 6 characters.",
-      "extension_reserved": "110, 112 and 115 cannot be used as an extension."
+      "extension_reserved": "110, 112 and 115 cannot be used as an extension.",
+      "persons_missing": "Please choose at least one person."
     },
     "abort": {
       "no_trunks": "No line is set up.",
@@ -246,7 +255,8 @@
       "app_missing": "The SIP HomePBX app is not installed.",
       "app_unreachable": "The app is not reachable right now.",
       "save_failed": "The app could not be configured. Please enter it in the app configuration.",
-      "no_extensions": "No extension is set up."
+      "no_extensions": "No extension is set up.",
+      "no_persons": "Everyone already has an extension, or there are no people in Home Assistant."
     }
   },
   "exceptions": {
@@ -336,6 +346,9 @@
     },
     "extension_offline": {
       "message": "This extension is not registered right now."
+    },
+    "app_outdated": {
+      "message": "The SIP HomePBX (Asterisk) app needs at least version {version}. Please update it under Settings, Apps."
     }
   },
   "selector": {
@@ -524,6 +537,38 @@
           "description": "Any format."
         }
       }
+    },
+    "doorbell": {
+      "name": "Doorbell",
+      "description": "Rings phones. Whoever answers hears the text and can press a digit. The digit comes back as the event sip_homepbx_doorbell, for example to open the door.",
+      "fields": {
+        "message": {
+          "name": "Text",
+          "description": "Spoken after answering (needs text-to-speech). Empty or without text-to-speech: a tone."
+        },
+        "extension": {
+          "name": "Extensions",
+          "description": "Numbers separated by commas. Empty: all reachable ones."
+        },
+        "name": {
+          "name": "Name on the phone",
+          "description": "Name shown while ringing."
+        },
+        "door_id": {
+          "name": "Identifier",
+          "description": "Included in the event so you can tell several doors apart."
+        },
+        "ignore_dnd": {
+          "name": "Ignore do not disturb",
+          "description": "Also rings extensions set to do not disturb."
+        }
+      }
+    }
+  },
+  "issues": {
+    "app_outdated": {
+      "title": "Update required for the SIP HomePBX app",
+      "description": "The SIP HomePBX (Asterisk) app needs at least version {version}. Please update it under Settings, Apps."
     }
   }
 }

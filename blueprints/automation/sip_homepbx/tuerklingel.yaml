@@ -1,0 +1,79 @@
+blueprint:
+  name: "SIP HomePBX: Türklingel auf dem Telefon"
+  description: >-
+    Beim Klingeln an der Tür klingeln die Telefone. Wer abnimmt, hört den Text und
+    kann mit einer Ziffer eine Aktion auslösen, zum Beispiel die Tür öffnen.
+    Braucht SIP HomePBX ab 0.26.0 und die Asterisk-App ab 0.14.0.
+  domain: automation
+  author: bob15982
+  homeassistant:
+    min_version: 2026.8.0
+  source_url: https://github.com/bob15982/sip_homepbx/blob/main/blueprints/automation/sip_homepbx/tuerklingel.yaml
+  input:
+    bell:
+      name: Auslöser
+      description: Was als Klingeln gilt, zum Beispiel dein Klingeltaster.
+      selector:
+        trigger:
+    message:
+      name: Ansage
+      description: Wird nach dem Abnehmen gesprochen. Ohne Sprachausgabe kommt ein Ton.
+      default: Es hat an der Tür geklingelt. Zum Öffnen die 5 drücken.
+      selector:
+        text:
+          multiline: true
+    extension:
+      name: Nebenstellen
+      description: Nummern mit Komma getrennt. Leer heißt alle erreichbaren.
+      default: ""
+      selector:
+        text:
+    phone_name:
+      name: Anzeige am Telefon
+      default: Haustür
+      selector:
+        text:
+    door_id:
+      name: Kennung der Tür
+      description: Nur ändern, wenn du mehrere Türen hast (jede braucht eine eigene).
+      default: haustuer
+      selector:
+        text:
+    key:
+      name: Ziffer
+      default: "5"
+      selector:
+        select:
+          options: ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"]
+    open_action:
+      name: Aktion bei dieser Ziffer
+      description: Zum Beispiel den Türöffner schalten.
+      default: []
+      selector:
+        action:
+
+mode: single
+max_exceeded: silent
+
+triggers: !input bell
+
+actions:
+  - variables:
+      wanted_key: !input key
+  - action: sip_homepbx.doorbell
+    data:
+      message: !input message
+      extension: !input extension
+      name: !input phone_name
+      door_id: !input door_id
+  - wait_for_trigger:
+      - trigger: event
+        event_type: sip_homepbx_doorbell
+        event_data:
+          door_id: !input door_id
+    timeout: "00:01:30"
+    continue_on_timeout: false
+  - if:
+      - condition: template
+        value_template: "{{ wait.trigger.event.data.key == wanted_key }}"
+    then: !input open_action

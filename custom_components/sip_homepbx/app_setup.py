@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import secrets
 from typing import Any
 
 from homeassistant.core import HomeAssistant
@@ -119,7 +120,7 @@ async def async_save_extension(
     """Lege eine Nebenstelle an oder ändere sie, dann die App neu starten.
 
     Bleibt das Passwort leer, bleibt das bisherige erhalten. Gibt es keines,
-    erzeugt die App eines. Mit create_only wird keine vorhandene überschrieben.
+    wird eines erzeugt. Mit create_only wird keine vorhandene überschrieben.
     """
     manager = await _manager(hass)
     try:
@@ -133,6 +134,8 @@ async def async_save_extension(
         if "password" not in new and old is not None and old.get("password"):
             new["password"] = old["password"]
         if old is None:
+            # Ohne Passwort eines erzeugen, sonst gäbe es keinen QR-Code
+            new.setdefault("password", secrets.token_urlsafe(16))
             exts.append(new)
         else:
             exts[exts.index(old)] = new
@@ -144,6 +147,43 @@ async def async_save_extension(
     except Exception as err:  # noqa: BLE001
         _LOGGER.warning("Nebenstelle konnte nicht gespeichert werden: %s", err)
         raise AppSetupError("save_failed") from err
+
+
+async def async_add_person_extensions(
+    hass: HomeAssistant, names: list[str]
+) -> list[tuple[str, str]]:
+    """Lege für mehrere Personen je eine Nebenstelle an (nur ein Neustart der App).
+
+    Vergeben werden die nächsten freien Zehnernummern. Wer schon eine Nebenstelle
+    mit seinem Namen hat, wird übersprungen.
+    """
+    manager = await _manager(hass)
+    try:
+        info = await manager.async_get_addon_info()
+        options = dict(info.options or {})
+        exts = [dict(e) for e in options.get("extensions") or []]
+        used = {str(e.get("name")) for e in exts}
+        labels = {str(e.get("label") or "").casefold() for e in exts}
+        free = (str(n) for n in (*range(10, 100, 10), *range(11, 100), *range(200, 1000)))
+        created: list[tuple[str, str]] = []
+        for name in names:
+            if name.casefold() in labels:
+                continue
+            number = next(n for n in free if n not in used)
+            used.add(number)
+            labels.add(name.casefold())
+            exts.append(
+                {"name": number, "label": name, "password": secrets.token_urlsafe(16)}
+            )
+            created.append((number, name))
+        if created:
+            options["extensions"] = exts
+            await manager.async_set_addon_options(options)
+            await manager.async_restart_addon()
+    except Exception as err:  # noqa: BLE001
+        _LOGGER.warning("Nebenstellen konnten nicht gespeichert werden: %s", err)
+        raise AppSetupError("save_failed") from err
+    return created
 
 
 async def async_remove_extension(hass: HomeAssistant, name: str) -> None:

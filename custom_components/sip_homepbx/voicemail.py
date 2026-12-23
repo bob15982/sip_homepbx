@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import logging
 import os
 import re
@@ -35,6 +36,8 @@ DEFAULT_TEXT = (
     "Bitte hinterlassen Sie nach dem Signalton eine Nachricht."
 )
 MAX_MESSAGES = 200
+SPEECH_PREFIX = "say_"
+MAX_SPEECH = 20
 MAX_TEXT = 255  # mehr erlaubt Home Assistant als Zustand nicht
 RECORDING_SECONDS = 6  # so lange unverändert: Aufnahme ist fertig (die Anlage schreibt alle 2 s)
 _NAME = re.compile(r"^(\d+)-([\w+]+)\.wav$")
@@ -236,6 +239,49 @@ class VoicemailView(HomeAssistantView):
         if not await hass.async_add_executor_job(os.path.isfile, path):
             return web.Response(status=404)
         return web.FileResponse(path, headers={"Content-Type": "audio/wav"})
+
+
+def _prune_speech() -> None:
+    """Behalte nur die zuletzt benutzten Ansagen."""
+    try:
+        files = [
+            os.path.join(BASE_DIR, n)
+            for n in os.listdir(BASE_DIR)
+            if n.startswith(SPEECH_PREFIX) and n.endswith(".wav")
+        ]
+        files.sort(key=os.path.getmtime, reverse=True)
+        for path in files[MAX_SPEECH:]:
+            _remove(path)
+    except OSError:
+        pass
+
+
+def _touch(path: str) -> bool:
+    """Gibt es die Datei schon? Dann als gerade benutzt markieren."""
+    try:
+        os.utime(path)
+    except OSError:
+        return False
+    return True
+
+
+async def async_speech_file(
+    hass: HomeAssistant, tts_entity: str | None, text: str
+) -> str | None:
+    """Datei (ohne Endung) mit dem gesprochenen Text. Gleicher Text wird wiederverwendet.
+
+    Jeder Text hat eine eigene Datei, damit sich zwei Ansagen nicht überschreiben.
+    """
+    if not tts_entity:
+        return None
+    key = hashlib.sha256(f"{tts_entity}|{hass.config.language}|{text}".encode()).hexdigest()[:16]
+    base = f"{BASE_DIR}/{SPEECH_PREFIX}{key}"
+    if await hass.async_add_executor_job(_touch, f"{base}.wav"):
+        return base
+    if not await async_tts_to_wav(hass, tts_entity, text, base):
+        return None
+    await hass.async_add_executor_job(_prune_speech)
+    return base
 
 
 async def async_tts_to_wav(

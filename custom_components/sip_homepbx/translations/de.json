@@ -151,6 +151,7 @@
           "trunk_provider": "Anschluss einrichten oder ändern",
           "trunk_remove": "Anschluss entfernen",
           "ext_data": "Nebenstelle einrichten oder ändern",
+          "persons": "Nebenstellen für Personen anlegen",
           "ext_remove": "Nebenstelle entfernen",
           "debug": "SIP-Protokoll (Fehlersuche)"
         }
@@ -203,7 +204,7 @@
       },
       "ext_data": {
         "title": "Nebenstelle",
-        "description": "Eine Nebenstelle je Telefon oder Person. Eine vorhandene Nummer wird geändert. Lässt du das Passwort leer, bleibt das bisherige erhalten; gibt es keines, erzeugt die App eines. Die App startet danach kurz neu.",
+        "description": "Eine Nebenstelle je Telefon oder Person. Eine vorhandene Nummer wird geändert. Lässt du das Passwort leer, bleibt das bisherige erhalten; gibt es keines, wird eines erzeugt. Die App startet danach kurz neu.",
         "data": {
           "name": "Nummer",
           "label": "Bezeichnung",
@@ -227,6 +228,13 @@
         "data": {
           "sip_debug": "SIP-Protokoll einschalten"
         }
+      },
+      "persons": {
+        "title": "Nebenstellen für Personen",
+        "description": "Wähle, wer eine eigene Nebenstelle bekommt. Jede Person bekommt die nächste freie Nummer und ein sicheres Passwort. Die App startet danach kurz neu. Das Handy richtest du dann per QR-Code in der Telefon-Karte ein.",
+        "data": {
+          "persons": "Personen"
+        }
       }
     },
     "error": {
@@ -238,7 +246,8 @@
       "app_missing": "Die App SIP HomePBX ist nicht installiert.",
       "app_unreachable": "Die App ist gerade nicht erreichbar.",
       "invalid_ext": "Nur Ziffern, 2 bis 6 Stellen.",
-      "extension_reserved": "110, 112 und 115 dürfen keine Nebenstelle sein."
+      "extension_reserved": "110, 112 und 115 dürfen keine Nebenstelle sein.",
+      "persons_missing": "Bitte mindestens eine Person wählen."
     },
     "abort": {
       "no_trunks": "Es ist kein Anschluss eingerichtet.",
@@ -246,7 +255,8 @@
       "app_missing": "Die App SIP HomePBX ist nicht installiert.",
       "app_unreachable": "Die App ist gerade nicht erreichbar.",
       "save_failed": "Die App ließ sich nicht einstellen. Bitte in der App unter Konfiguration eintragen.",
-      "no_extensions": "Es ist keine Nebenstelle eingerichtet."
+      "no_extensions": "Es ist keine Nebenstelle eingerichtet.",
+      "no_persons": "Alle Personen haben schon eine Nebenstelle, oder es gibt keine Personen in Home Assistant."
     }
   },
   "exceptions": {
@@ -336,6 +346,9 @@
     },
     "extension_offline": {
       "message": "Diese Nebenstelle ist gerade nicht angemeldet."
+    },
+    "app_outdated": {
+      "message": "Die App SIP HomePBX (Asterisk) braucht mindestens Version {version}. Bitte unter Einstellungen, Apps aktualisieren."
     }
   },
   "selector": {
@@ -524,6 +537,38 @@
           "description": "Schreibweise egal."
         }
       }
+    },
+    "doorbell": {
+      "name": "Türklingel",
+      "description": "Lässt Telefone klingeln. Wer abnimmt, hört den Text und kann eine Ziffer drücken. Die Ziffer kommt als Ereignis sip_homepbx_doorbell zurück, zum Beispiel zum Öffnen der Tür.",
+      "fields": {
+        "message": {
+          "name": "Text",
+          "description": "Was nach dem Abnehmen gesprochen wird (Sprachausgabe nötig). Leer oder ohne Sprachausgabe: ein Ton."
+        },
+        "extension": {
+          "name": "Nebenstellen",
+          "description": "Nummern mit Komma getrennt. Leer: alle erreichbaren."
+        },
+        "name": {
+          "name": "Anzeige am Telefon",
+          "description": "Name, der beim Klingeln erscheint."
+        },
+        "door_id": {
+          "name": "Kennung",
+          "description": "Steht im Ereignis, damit du mehrere Türen unterscheiden kannst."
+        },
+        "ignore_dnd": {
+          "name": "Auch bei Nicht stören",
+          "description": "Klingelt auch bei Nebenstellen auf Nicht stören."
+        }
+      }
+    }
+  },
+  "issues": {
+    "app_outdated": {
+      "title": "Update für die App SIP HomePBX nötig",
+      "description": "Die App SIP HomePBX (Asterisk) braucht mindestens Version {version}. Bitte unter Einstellungen, Apps aktualisieren."
     }
   }
 }

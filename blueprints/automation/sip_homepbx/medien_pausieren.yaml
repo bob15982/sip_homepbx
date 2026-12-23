@@ -1,0 +1,47 @@
+blueprint:
+  name: "SIP HomePBX: Musik und Fernseher beim Telefonieren pausieren"
+  description: >-
+    Wird ein Anruf von außen angenommen, pausieren die gewählten Geräte. Nach dem
+    Gespräch spielen die weiter, die vorher liefen.
+  domain: automation
+  author: bob15982
+  homeassistant:
+    min_version: 2026.8.0
+  source_url: https://github.com/bob15982/sip_homepbx/blob/main/blueprints/automation/sip_homepbx/medien_pausieren.yaml
+  input:
+    players:
+      name: Geräte
+      selector:
+        entity:
+          multiple: true
+          filter:
+            - domain: media_player
+
+mode: single
+max_exceeded: silent
+
+triggers:
+  - trigger: event
+    event_type: sip_homepbx_call
+    event_data:
+      type: answered
+
+actions:
+  - variables:
+      all_players: !input players
+      playing: "{{ all_players | select('is_state', 'playing') | list }}"
+  - condition: template
+    value_template: "{{ playing | count > 0 }}"
+  - action: media_player.media_pause
+    target:
+      entity_id: "{{ playing }}"
+  - wait_for_trigger:
+      - trigger: event
+        event_type: sip_homepbx_call
+        event_data:
+          type: ended
+    timeout: "03:00:00"
+    continue_on_timeout: false
+  - action: media_player.media_play
+    target:
+      entity_id: "{{ playing }}"

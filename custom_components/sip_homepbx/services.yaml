@@ -57,7 +57,7 @@ phonebook_set:
   fields:
     name:
       required: true
-      example: Diana
+      example: Anna
       selector:
         text:
     number:
@@ -69,7 +69,7 @@ phonebook_remove:
   fields:
     name_or_number:
       required: true
-      example: Diana
+      example: Anna
       selector:
         text:
 voicemail_play:
@@ -139,3 +139,26 @@ block_remove:
       example: "0800 123456"
       selector:
         text:
+doorbell:
+  fields:
+    message:
+      example: Es hat an der Haustür geklingelt. Zum Öffnen die 5 drücken.
+      selector:
+        text:
+          multiline: true
+    extension:
+      example: "10, 20"
+      selector:
+        text:
+    name:
+      example: Haustür
+      selector:
+        text:
+    door_id:
+      example: haustuer
+      selector:
+        text:
+    ignore_dnd:
+      default: false
+      selector:
+        boolean:

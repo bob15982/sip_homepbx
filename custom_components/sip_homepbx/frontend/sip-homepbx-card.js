@@ -1,5 +1,5 @@
 /* SIP HomePBX – Telefon-Karte für das Dashboard. Findet die Entitäten selbst (Plattform sip_homepbx). */
-const VERSION = "0.25.0";
+const VERSION = "0.26.0";
 const DOMAIN = "sip_homepbx";
 const TABS = [
   ["home", "Übersicht", "mdi:phone"],
@@ -284,7 +284,8 @@ audio{width:100%}
 ${e.dnd ? `<label class="dnd">Nicht stören <span class="sw ${down ? "dis" : ""}"><input type="checkbox" data-a="toggle" data-id="${e.dnd}" ${this._st(e.dnd)?.state === "on" ? "checked" : ""} ${down ? "disabled" : ""}><i></i></span></label>` : ""}</div></div>`;
     }
     h += `</div><div class="empty" style="padding:6px 2px 0">„Von hier wählen“ ruft ein Ziel von dieser Nebenstelle aus an. Nicht stören: Die Nebenstelle klingelt bei Anrufen von außen nicht.</div></div>`;
-    h += `<div class="btns"><button data-a="dial" ${down ? "disabled" : ""}>Anrufen</button><button class="ghost" data-a="announce" ${down ? "disabled" : ""}>Ansage sprechen</button></div>`;
+    h += `<div class="btns"><button data-a="dial" ${down ? "disabled" : ""}>Anrufen</button><button class="ghost" data-a="announce" ${down ? "disabled" : ""}>Ansage sprechen</button></div>
+<div class="empty" style="padding:0 2px">Durchsage mit eigener Stimme: am Telefon *80 wählen.</div>`;
     return h;
   }
 

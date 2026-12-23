@@ -1,23 +1,30 @@
 # SIP HomePBX
 
-**DE:** Haus-Telefonanlage für Home Assistant. Handys werden zu Nebenstellen deiner Festnetznummer, auch von unterwegs. Status: frühes Grundgerüst (v0.1.0), noch keine Telefonfunktionen.
+**DE:** Haus-Telefonanlage für Home Assistant. Handys, DECT und Tablets werden zu Nebenstellen deiner Festnetznummer.
 
-**EN:** Home phone system for Home Assistant. Turn your mobile phones into extensions of your landline, also when away from home. Status: early skeleton (v0.1.0), no telephony features yet.
+**EN:** Home phone system for Home Assistant. Turn mobile phones, DECT phones and tablets into extensions of your landline.
 
-## Was schon geht / What works today
+## Funktionen / Features
 
-- Einrichtung über die Oberfläche (Config Flow), Deutsch und Englisch
-- Verbindung zu einer Asterisk-Anlage über ARI
-- Sensor "Verbunden" zeigt, ob die Anlage erreichbar ist
-- Nebenstellen, Rufumleitung, Sperren, Rufnummer unterdrücken, Anrufliste, Meldungen bei Anrufen
-- Fernwahl per PIN: [Anleitung](docs/FERNWAHL.md)
-- Handy einrichten per QR-Code: [Anleitung](docs/HANDY_EINRICHTUNG.md)
-- Rufumleitung: [Hinweise (braucht zwei Leitungen)](docs/RUFUMLEITUNG.md)
+- Anschluss an deinen Anbieter (Vorlagen für Deutsche Glasfaser, Telekom, 1&1, o2, sipgate, Vodafone, FRITZ!Box) oder jeden SIP-Anschluss
+- Telefon-Karte fürs Dashboard: Status, Anrufe, Nachrichten, Einstellungen
+- Nebenstellen anlegen, auch für Personen aus Home Assistant, Handy einrichten per QR-Code (Linphone)
+- Anrufliste, Telefonbuch, Sperrliste, Nicht stören, Rufnummer unterdrücken
+- Anrufbeantworter mit Meldung und Abspielen im Browser
+- Anrufen, Auflegen, Ansage und Türklingel als Aktionen, Durchsage mit *80
+- Meldungen auf Handys, Alexa und Lautsprechern
+- [Fernwahl per PIN](docs/FERNWAHL.md), [Rufumleitung](docs/RUFUMLEITUNG.md) (braucht zwei Leitungen)
+- Sperren für Ausland, teure Nummern und Notruf
+- Blueprints für Türklingel, Medien pausieren und Lichtsignal
 
 ## Installation
 
-Über den Marketplace in Home Assistant (ab 2026.11) oder HACS: Eigenes Repository hinzufügen, Kategorie *Integration*.
+Siehe **[Anleitung](docs/ANLEITUNG.md)**. Kurz: App aus [sip_homepbx_app](https://github.com/bob15982/sip_homepbx_app) installieren (Home Assistant OS oder Supervised), dann diese Integration über den Marketplace (HACS) hinzufügen.
 
-## Geplant
+**Notruf:** Verlass dich im Notfall nicht auf diese Anlage. 110 und 112 sind gesperrt, bis du sie freigibst, und ohne Strom oder Internet geht kein Anruf.
 
-Siehe [docs/ROADMAP.md](docs/ROADMAP.md).
+## Roadmap
+
+Siehe [docs/ROADMAP.md](docs/ROADMAP.md). Änderungen: [CHANGELOG.md](CHANGELOG.md).
+
+Lizenz: Apache 2.0

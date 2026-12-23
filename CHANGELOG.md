@@ -1,5 +1,16 @@
 # Änderungen
 
+## 0.26.0
+- Neu: Türklingel. Die Aktion `sip_homepbx.doorbell` lässt Telefone klingeln, spricht einen Text und meldet die gedrückte Ziffer als Ereignis `sip_homepbx_doorbell`, zum Beispiel zum Öffnen der Tür.
+- Neu: Drei Blueprints: Türklingel auf dem Telefon, Medien beim Telefonieren pausieren, Lichtsignal bei Anruf.
+- Neu: "Nebenstellen für Personen anlegen" unter Konfigurieren.
+- Neu: [Anleitung](docs/ANLEITUNG.md) für alles von der Installation bis zur Fehlersuche.
+- Neu: Ist die Asterisk-App zu alt, erscheint ein Hinweis unter Reparaturen.
+- Verbessert: Ansagen klingeln auf allen Geräten einer Nebenstelle. Gleiche Texte werden wiederverwendet, zwei Ansagen überschreiben sich nicht mehr.
+- Behoben: Nach einem Neustart der App kommt keine Meldung "Telefon nicht erreichbar" mehr, solange sich die Telefone noch neu anmelden (bis zu 6 Minuten).
+- Behoben: Eine ohne Passwort angelegte Nebenstelle bekommt jetzt sofort eines, damit der QR-Code funktioniert.
+- Braucht die Asterisk-App ab Version 0.14.0.
+
 ## 0.25.0
 - Behoben: Anrufe, bei denen kein Telefon klingeln konnte (alle Nebenstellen offline oder auf "Nicht stören"), stehen jetzt als verpasst in der Anrufliste und werden gemeldet. Gesperrte Anrufer zählen nicht dazu.
 - Behoben: Schlägt das Umschalten in der Telefon-Karte fehl, zeigt der Schalter wieder den wirklichen Stand.

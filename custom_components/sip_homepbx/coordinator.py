@@ -10,6 +10,7 @@ from homeassistant.components import persistent_notification
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed
+from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.debounce import Debouncer
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 
@@ -25,6 +26,8 @@ from .dial import DialSettings
 from .forward import ForwardSettings
 from .api import AriAuthError, AriClient, AriConnectionError
 from .const import (
+    APP_VERSION_VARIABLE,
+    REQUIRED_APP_VERSION,
     DIAL_FAIL_VARIABLE,
     DIAL_LOCK_LIMIT,
     DIAL_VARIABLE,
@@ -79,6 +82,8 @@ class PbxCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self.labels: dict[str, str] = {}
         self._labels_for: set[str] | None = None
         self._label_age = 0
+        self.app_version: tuple[int, ...] = ()
+        self._app_checked: str | None = None
 
     async def _async_update_data(self) -> dict[str, Any]:
         try:
@@ -98,6 +103,8 @@ class PbxCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             raise ConfigEntryAuthFailed from err
         except AriConnectionError:
             return {"connected": False, "version": version, "extensions": {}, "trunks": {}, "trunk_reg": {}, "calls": 0}
+        started = (info.get("status") or {}).get("startup_time")
+        await self._async_check_app(started)
         await self.async_sync_forward()
         await self.async_sync_voicemail()
         await self.async_sync_rules()
@@ -127,7 +134,39 @@ class PbxCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             "trunks": trunks,
             "trunk_reg": trunk_reg,
             "calls": len(channels),
+            "started": started,
         }
+
+    async def _async_check_app(self, started: str | None) -> None:
+        """Lies nach jedem Start der Anlage die App-Version und melde eine zu alte App."""
+        if started is not None and started == self._app_checked:
+            return
+        try:
+            value = await self.client.async_get_global(APP_VERSION_VARIABLE)
+        except AriConnectionError:
+            return
+        # Ohne Antwort (alte App oder Anlage noch im Start) beim nächsten Mal wieder fragen
+        self._app_checked = started if value else None
+        try:
+            self.app_version = tuple(int(p) for p in (value or "").split("."))
+        except ValueError:
+            self.app_version = ()
+        if self.has_app(REQUIRED_APP_VERSION):
+            ir.async_delete_issue(self.hass, DOMAIN, "app_outdated")
+        elif "hassio" in self.hass.config.components:
+            ir.async_create_issue(
+                self.hass,
+                DOMAIN,
+                "app_outdated",
+                is_fixable=False,
+                severity=ir.IssueSeverity.WARNING,
+                translation_key="app_outdated",
+                translation_placeholders={"version": REQUIRED_APP_VERSION},
+            )
+
+    def has_app(self, version: str) -> bool:
+        """Hat die App mindestens diese Version?"""
+        return self.app_version >= tuple(int(p) for p in version.split("."))
 
     async def _async_refresh_labels(self, current: set[str]) -> None:
         """Bezeichnungen der Nebenstellen aus der App lesen (bei Änderung, sonst alle 5 Minuten)."""

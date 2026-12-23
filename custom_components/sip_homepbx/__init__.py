@@ -28,20 +28,24 @@ from .calls import CallTracker, UnrungCalls
 from .cleanup import async_forget_extension
 from .const import (
     DOMAIN,
+    DOOR_USER_EVENT,
     EVENT_CALL,
+    EVENT_DOORBELL,
     EVENTS_APP,
     PLATFORMS,
     REFRESH_EVENTS,
+    REQUIRED_APP_VERSION,
     RESERVED_NUMBERS,
+    STATE_IDLE,
     STATE_OFFLINE,
 )
 from .coordinator import PbxCoordinator
 from .notifier import async_notify_call
 from .provision import ProvisionStore, ProvisionView, async_create_qr
-from .voicemail import BASE_DIR, VoicemailView, async_tts_to_wav
+from .voicemail import VoicemailView, async_speech_file
 from .watcher import ExtensionWatcher
 
-CARD_VERSION = "0.25.0"
+CARD_VERSION = "0.26.0"
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -57,10 +61,14 @@ SERVICE_PHONEBOOK_REMOVE = "phonebook_remove"
 SERVICE_CALL = "call"
 SERVICE_HANGUP = "hangup"
 SERVICE_ANNOUNCE = "announce"
+SERVICE_DOORBELL = "doorbell"
 SERVICE_BLOCK_ADD = "block_add"
 SERVICE_BLOCK_REMOVE = "block_remove"
 SERVICE_VOICEMAIL_PLAY = "voicemail_play"
 SERVICE_VOICEMAIL_DELETE = "voicemail_delete"
+
+# Klingelt auf allen Geräten der Nebenstellen in RING (App ab 0.14.0)
+RING_ENDPOINT = "Local/s@homepbx-ring"
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
@@ -276,21 +284,79 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
             raise ServiceValidationError(
                 translation_domain=DOMAIN, translation_key="no_target"
             )
-        if not await async_tts_to_wav(
-            hass, coordinator.tts_entity(), text, f"{BASE_DIR}/announce"
-        ):
+        file = await async_speech_file(hass, coordinator.tts_entity(), text)
+        if file is None:
             raise ServiceValidationError(
                 translation_domain=DOMAIN, translation_key="tts_failed"
             )
+        all_devices = coordinator.has_app(REQUIRED_APP_VERSION)
         try:
             for ext in targets:
+                variables = {"ANN_FILE": file}
+                if all_devices:
+                    variables |= {
+                        "RING": f"PJSIP/{ext}",
+                        "RING_ALL": "1",
+                        "RING_NAME": "Ansage",
+                        "RING_NUM": ext,
+                        "RING_TIME": "30",
+                    }
                 await coordinator.client.async_originate(
-                    f"PJSIP/{ext}",
+                    RING_ENDPOINT if all_devices else f"PJSIP/{ext}",
                     "homepbx-announce",
                     "s",
-                    variables={"ANN_FILE": f"{BASE_DIR}/announce"},
+                    variables=variables,
                     timeout=30,
                 )
+        except AriError as err:
+            raise ServiceValidationError(
+                translation_domain=DOMAIN, translation_key="pbx_unreachable"
+            ) from err
+
+    async def doorbell_service(call: ServiceCall) -> None:
+        """Türklingel: Telefone klingeln lassen, Text abspielen, gedrückte Ziffer melden."""
+        coordinator = _coordinator()
+        if not coordinator.has_app(REQUIRED_APP_VERSION):
+            raise ServiceValidationError(
+                translation_domain=DOMAIN,
+                translation_key="app_outdated",
+                translation_placeholders={"version": REQUIRED_APP_VERSION},
+            )
+        wanted = re.findall(r"\d+", str(call.data.get("extension") or ""))
+        ignore_dnd = bool(call.data.get("ignore_dnd"))
+        targets = [
+            e
+            for e, st in coordinator.data["extensions"].items()
+            if st == STATE_IDLE
+            and (not wanted or e in wanted)
+            and (ignore_dnd or e not in coordinator.rules.dnd)
+        ]
+        if not targets:
+            raise ServiceValidationError(
+                translation_domain=DOMAIN, translation_key="no_target"
+            )
+        text = str(call.data.get("message") or "").strip()[:300]
+        file = (
+            await async_speech_file(hass, coordinator.tts_entity(), text) if text else None
+        )
+        door_id = re.sub(r"[^\w-]", "", str(call.data.get("door_id") or "")) or "door"
+        name = re.sub(r"[^\w .-]", "", str(call.data.get("name") or "")) or "Türklingel"
+        try:
+            await coordinator.client.async_originate(
+                RING_ENDPOINT,
+                "homepbx-door",
+                "s",
+                variables={
+                    "RING": "&".join(f"PJSIP/{e}" for e in targets),
+                    "RING_ALL": "1" if ignore_dnd else "",
+                    "RING_NAME": name[:30],
+                    "RING_NUM": "0",
+                    "RING_TIME": "30",
+                    "DOOR_ID": door_id[:30],
+                    "ANN_FILE": file or "",
+                },
+                timeout=35,
+            )
         except AriError as err:
             raise ServiceValidationError(
                 translation_domain=DOMAIN, translation_key="pbx_unreachable"
@@ -315,6 +381,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     hass.services.async_register(DOMAIN, SERVICE_CALL, call_service)
     hass.services.async_register(DOMAIN, SERVICE_HANGUP, hangup_service)
     hass.services.async_register(DOMAIN, SERVICE_ANNOUNCE, announce_service)
+    hass.services.async_register(DOMAIN, SERVICE_DOORBELL, doorbell_service)
     hass.services.async_register(DOMAIN, SERVICE_BLOCK_ADD, block_add)
     hass.services.async_register(DOMAIN, SERVICE_BLOCK_REMOVE, block_remove)
     hass.services.async_register(DOMAIN, SERVICE_VOICEMAIL_PLAY, voicemail_play)
@@ -393,6 +460,17 @@ async def async_setup_entry(hass: HomeAssistant, entry: PbxConfigEntry) -> bool:
         tracker.handle(event)
         coordinator.calllog.handle(event)
         unrung.handle(event)
+        if (
+            event.get("type") == "ChannelUserevent"
+            and event.get("eventname") == DOOR_USER_EVENT
+        ):
+            data = event.get("userevent") or {}
+            key = str(data.get("Key") or "").strip()
+            if key:
+                hass.bus.async_fire(
+                    EVENT_DOORBELL,
+                    {"door_id": str(data.get("DoorId") or "").strip(), "key": key},
+                )
         if event.get("type") in REFRESH_EVENTS:
             # Anzeige sofort nachziehen, nicht erst bei der nächsten Abfrage
             hass.async_create_task(coordinator.async_request_refresh())

@@ -12,6 +12,7 @@ from .const import (
     CONF_NOTIFY_OFFLINE,
     EVENT_EXTENSION,
     OFFLINE_AFTER_SECONDS,
+    RESTART_GRACE_SECONDS,
     STATE_OFFLINE,
 )
 from .notifier import async_notify_text
@@ -26,17 +27,25 @@ class ExtensionWatcher:
         self._offline_since: dict[str, float] = {}
         self._reported: set[str] = set()
         self._seen: set[str] = set()
+        self._started: str | None = None
+        self._quiet_until = 0.0
 
     def update(self, data: dict[str, Any]) -> None:
         """Wird bei jeder neuen Abfrage der Anlage aufgerufen."""
         if not data.get("connected"):
             return  # Anlage selbst nicht erreichbar: keine falschen Meldungen
         now = time.monotonic()
+        started = data.get("started")
+        if self._started is not None and started != self._started:
+            # Anlage neu gestartet: Die Telefone melden sich gleich von selbst wieder an
+            self._quiet_until = now + RESTART_GRACE_SECONDS
+            self._offline_since.clear()
+        self._started = started
         extensions: dict[str, str] = data.get("extensions", {})
         for ext, state in extensions.items():
             if state == STATE_OFFLINE:
-                if ext not in self._seen:
-                    continue  # war seit dem Start nie angemeldet: nicht melden
+                if ext not in self._seen or now < self._quiet_until:
+                    continue  # seit dem Start nie angemeldet, oder Anlage gerade neu gestartet
                 since = self._offline_since.setdefault(ext, now)
                 if ext not in self._reported and now - since >= OFFLINE_AFTER_SECONDS:
                     self._reported.add(ext)

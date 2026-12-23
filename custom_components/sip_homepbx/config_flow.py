@@ -32,6 +32,7 @@ from homeassistant.helpers.selector import (
 
 from .app_setup import (
     AppSetupError,
+    async_add_person_extensions,
     async_get_debug,
     async_get_extensions,
     async_get_trunks,
@@ -76,7 +77,7 @@ class SipHomePbxOptionsFlow(OptionsFlowWithReload):
         """Menü: Meldungen, Anschluss einrichten, Anschluss entfernen."""
         return self.async_show_menu(
             step_id="init",
-            menu_options=["notify", "ext_data", "ext_remove", "trunk_provider", "trunk_remove", "debug"],
+            menu_options=["notify", "ext_data", "persons", "ext_remove", "trunk_provider", "trunk_remove", "debug"],
         )
 
     async def async_step_trunk_provider(
@@ -207,6 +208,49 @@ class SipHomePbxOptionsFlow(OptionsFlowWithReload):
                     vol.Required("name"): str,
                     vol.Optional("label"): str,
                     vol.Optional("password"): PASSWORD_SELECTOR,
+                }
+            ),
+            errors=errors,
+        )
+
+    async def async_step_persons(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Für ausgewählte Personen aus Home Assistant je eine Nebenstelle anlegen."""
+        try:
+            exts = await async_get_extensions(self.hass)
+        except AppSetupError as err:
+            return self.async_abort(reason=str(err))
+        labels = {str(e.get("label") or "").casefold() for e in exts}
+        names = sorted(
+            {
+                state.name
+                for state in self.hass.states.async_all("person")
+                if state.name.casefold() not in labels
+            }
+        )
+        if not names:
+            return self.async_abort(reason="no_persons")
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            if not user_input.get("persons"):
+                errors["base"] = "persons_missing"
+            else:
+                try:
+                    await async_add_person_extensions(self.hass, user_input["persons"])
+                except AppSetupError as err:
+                    errors["base"] = str(err)
+                else:
+                    return self.async_create_entry(data=dict(self.config_entry.options))
+        return self.async_show_form(
+            step_id="persons",
+            data_schema=vol.Schema(
+                {
+                    vol.Required("persons"): SelectSelector(
+                        SelectSelectorConfig(
+                            options=names, multiple=True, mode=SelectSelectorMode.LIST
+                        )
+                    )
                 }
             ),
             errors=errors,

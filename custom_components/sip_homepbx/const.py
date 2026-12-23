@@ -38,11 +38,17 @@ CONF_NOTIFY_ENTITIES = "notify_entities"
 CONF_SPEAKERS = "speakers"
 CONF_TTS_ENTITY = "tts_entity"
 EVENT_CALL = f"{DOMAIN}_call"
+EVENT_DOORBELL = f"{DOMAIN}_doorbell"
+DOOR_USER_EVENT = "HomePBXDoor"
+APP_VERSION_VARIABLE = "HOMEPBX_APP"
+REQUIRED_APP_VERSION = "0.14.0"
 TRUNK_CONTEXT_PREFIX = "from-trunk-"
 NOTIFY_TAG = "sip_homepbx_call"
 
 CONF_NOTIFY_OFFLINE = "notify_offline"
 OFFLINE_AFTER_SECONDS = 120
+# Nach einem Neustart der Anlage melden sich die Telefone erst nach bis zu 5 Minuten wieder an
+RESTART_GRACE_SECONDS = 360
 EVENT_EXTENSION = f"{DOMAIN}_extension"
 
 FORWARD_VARIABLE = "HOMEPBX_FWD"
