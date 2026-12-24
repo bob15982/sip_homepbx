@@ -1,5 +1,8 @@
 # Änderungen
 
+## 0.29.1
+- Behoben: "Anrufen" im Browser blieb auf Handys mit mehreren Netzwerken (WLAN, Mobilfunk, VPN) bei "Wird gewählt" hängen. Die Anfrage war für die Anlage zu groß und wird jetzt gekürzt. Gilt auch für das Annehmen von Anrufen.
+
 ## 0.29.0
 - Neu: Telefonieren direkt im Browser, ohne SIP-App. "Anrufen" in der Telefon-Karte öffnet einen Hörer mit Wählfeld und Telefonbuch. Während des Gesprächs: Auflegen, Stummschalten, Zifferntasten.
 - Neu: Ist die Adresse nicht sicher (zum Beispiel http in der Home-Assistant-App), öffnet "Anrufen" zuerst die sichere Adresse im Browser und dort gleich das Wählfeld. Dafür muss unter Einstellungen, System, Netzwerk eine externe https-Adresse eingetragen sein. Sonst wird wie bisher über eine Nebenstelle gewählt.

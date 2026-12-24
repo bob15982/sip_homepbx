@@ -13,6 +13,30 @@ const CAUSES = {
   "Bad Media Description": "Tonformat passt nicht", "SIP Failure Code": "Nicht möglich oder gesperrt",
 };
 
+/* Die Anlage verwirft SIP-Nachrichten über etwa 4000 Zeichen. Handys mit WLAN, Mobilfunk und VPN
+   melden viele Adressen, deshalb alles weglassen, was die Anlage nicht nutzt. */
+const SDP_MAX = 2000;
+export function slimSdp(sdp) {
+  let lines = sdp.split(/\r?\n/).filter(Boolean);
+  const drop = new Set();
+  for (const l of lines) { const m = /^a=rtpmap:(\d+) (red|CN)\//i.exec(l); if (m) drop.add(m[1]); }
+  lines = lines.filter((l) => {
+    if (/^a=(extmap|extmap-allow-mixed|rtcp-xr|rtcp-fb)\b/.test(l)) return false;
+    if (/^a=candidate:/.test(l) && !/^a=candidate:\S+ \d+ udp /i.test(l)) return false;
+    const m = /^a=(?:rtpmap|fmtp):(\d+) /.exec(l);
+    return !(m && drop.has(m[1]));
+  }).map((l) => {
+    if (/^a=candidate:/.test(l)) return l.replace(/ generation \d+| network-id \d+| network-cost \d+| ufrag \S+/g, "");
+    if (/^m=audio /.test(l)) { const p = l.split(" "); return p.slice(0, 3).concat(p.slice(3).filter((x) => !drop.has(x))).join(" "); }
+    return l;
+  });
+  // Immer noch zu lang: zuerst IPv6-Adressen weglassen, von hinten
+  const size = () => lines.join("\r\n").length;
+  for (let i = lines.length - 1; i >= 0 && size() > SDP_MAX; i--) if (/^a=candidate:\S+ \d+ udp \d+ \S*:/i.test(lines[i])) lines.splice(i, 1);
+  for (let i = lines.length - 1; i >= 0 && size() > SDP_MAX; i--) if (/^a=candidate:/.test(lines[i])) lines.splice(i, 1);
+  return lines.join("\r\n") + "\r\n";
+}
+
 /* Verbindung zur Anlage über Home Assistant. Die Adresse wird bei jedem Aufbau neu signiert. */
 class HaSocket {
   constructor(phone) {
@@ -177,6 +201,7 @@ class Phone {
       pc.addEventListener("track", (e) => { const a = this._audio(); a.srcObject = e.streams[0] || new MediaStream([e.track]); a.play().catch(() => {}); });
     };
     if (s.connection) wire(s.connection); else s.on("peerconnection", (e) => wire(e.peerconnection));
+    s.on("sdp", (e) => { if (e.originator === "local") e.sdp = slimSdp(e.sdp); });
     // Nicht auf langsame Netzwerkkarten warten
     let t = null;
     s.on("icecandidate", (e) => { clearTimeout(t); t = setTimeout(() => e.ready(), 700); });

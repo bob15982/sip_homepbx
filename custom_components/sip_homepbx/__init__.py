@@ -47,7 +47,7 @@ from .voicemail import VoicemailView, async_speech_file
 from .webphone import async_register as async_register_webphone
 from .watcher import ExtensionWatcher
 
-CARD_VERSION = "0.29.0"
+CARD_VERSION = "0.29.1"
 
 _LOGGER = logging.getLogger(__name__)
 
