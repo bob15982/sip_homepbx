@@ -247,6 +247,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
             raise ServiceValidationError(
                 translation_domain=DOMAIN, translation_key="number_invalid"
             )
+        coordinator.live.expect(ext, number)
         try:
             await coordinator.client.async_originate(
                 f"PJSIP/{ext}", "from-internal", number, caller_id=number
@@ -497,6 +498,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: PbxConfigEntry) -> bool:
     def on_event(event: dict[str, Any]) -> None:
         tracker.handle(event)
         coordinator.calllog.handle(event)
+        coordinator.live.handle(event)
         unrung.handle(event)
         if (
             event.get("type") == "ChannelUserevent"
@@ -515,7 +517,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: PbxConfigEntry) -> bool:
 
     async def on_connect() -> None:
         """Anrufe beenden, deren Ende während einer Unterbrechung verloren ging."""
-        sources = (tracker, coordinator.calllog, unrung)
+        sources = (tracker, coordinator.calllog, coordinator.live, unrung)
         known = set().union(*(source.channels for source in sources))
         if known:
             alive = {channel.get("id") for channel in await client.async_get_channels()}

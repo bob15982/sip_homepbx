@@ -7,7 +7,7 @@
 ## Funktionen / Features
 
 - Anschluss an deinen Anbieter (Vorlagen für Deutsche Glasfaser, Telekom, 1&1, o2, sipgate, Vodafone, FRITZ!Box) oder jeden SIP-Anschluss
-- Telefon-Karte fürs Dashboard: Status, Anrufe, Nachrichten, Einstellungen
+- Telefon-Karte fürs Dashboard, bedienbar wie eine Handy-Telefon-App: Anrufliste, Wähltasten, Kontakte, Anrufbeantworter, Einstellungen
 - Telefonieren direkt im Browser, ohne SIP-App
 - Nebenstellen anlegen, auch für Personen aus Home Assistant, Handy einrichten per QR-Code (Linphone)
 - Anrufliste, Telefonbuch, Sperrliste, Nicht stören, Rufnummer unterdrücken

@@ -23,9 +23,9 @@ Stand: 24.12.2026. Alles hier wurde Schritt für Schritt abgestimmt.
 - **Dashboard:** eigene Telefon-Karte mit Hörer.
 - **Name:** SIP HomePBX, interner Name `sip_homepbx`.
 
-## Stand 24.12.2026 (Integration 0.30.2, App 0.16.1)
+## Stand 24.12.2026 (Integration 0.31.0, App 0.16.1)
 
-Fertig: Grundgerüst, Asterisk-App, Nebenstellen (auch für Personen), Anschlüsse mit Anbieter-Vorlagen, Handy-Setup per QR-Code, Meldungen, Anrufliste, Telefonbuch, Anrufbeantworter, Sperrliste, Nicht stören, Rufumleitung, Fernwahl, Sperren, Rufnummer unterdrücken, Anrufen/Auflegen, Ansage, Türklingel-Anruf mit Ziffer, Durchsage (*80), Telefon-Karte, Blueprints, Anleitung, Anrufliste löschen, Telefonieren im Browser (WebRTC), Annehmen per Benachrichtigung.
+Fertig: Grundgerüst, Asterisk-App, Nebenstellen (auch für Personen), Anschlüsse mit Anbieter-Vorlagen, Handy-Setup per QR-Code, Meldungen, Anrufliste, Telefonbuch, Anrufbeantworter, Sperrliste, Nicht stören, Rufumleitung, Fernwahl, Sperren, Rufnummer unterdrücken, Anrufen/Auflegen, Ansage, Türklingel-Anruf mit Ziffer, Durchsage (*80), Telefon-Karte, Blueprints, Anleitung, Anrufliste löschen, Telefonieren im Browser (WebRTC), Annehmen per Benachrichtigung, neue Telefon-Karte mit Bedienung wie auf dem Handy, genauer Gesprächsstand je Nebenstelle.
 
 ## Bestätigt mit echten Anrufen
 
@@ -35,6 +35,7 @@ Fertig: Grundgerüst, Asterisk-App, Nebenstellen (auch für Personen), Anschlüs
 
 ## Offen, braucht echte Anrufe
 
+- Anruf aus der neuen Karte über eine Nebenstelle (klingelt, wählt, verbunden mit Dauer)
 - Anruf über die Meldung annehmen (erster Versuch gescheitert, in 0.30.1/0.16.1 überarbeitet)
 - Browser-Telefonie im Mobilfunk: mit VPN und ohne VPN über IPv6
 - Anrufbeantworter, Nicht stören, Sperrliste, Anrufen/Auflegen, Türklingel und Durchsage am echten Telefon

@@ -6,7 +6,7 @@ Mit einem QR-Code richtest du die SIP-App **Linphone** auf dem Handy ein, ohne Z
 
 1. Installiere Linphone auf dem Handy (Android oder iOS) und öffne es.
 2. Das Handy muss im Heimnetz (WLAN) sein. Home Assistant muss eine interne Adresse haben (Einstellungen, System, Netzwerk).
-3. In der Telefon-Karte unter Einstellungen, *Nebenstellen verwalten*, bei der Nebenstelle auf "QR-Code" tippen. Er gilt 10 Minuten. Bei einer neu angelegten Nebenstelle erscheint er nach dem Neustart der App von selbst.
+3. In der Telefon-Karte unter Einstellungen, *Nebenstellen*, bei der Nebenstelle auf "QR-Code" tippen. Er gilt 10 Minuten. Bei einer neu angelegten Nebenstelle erscheint er nach dem Neustart der App von selbst.
 4. In Linphone: Menü, Konto hinzufügen, "Fernkonfiguration abrufen" (englisch "Fetch remote configuration"), den QR-Code scannen, bestätigen.
 5. Nach wenigen Sekunden ist die Nebenstelle angemeldet.
 

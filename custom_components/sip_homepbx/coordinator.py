@@ -20,6 +20,7 @@ from . import diagnose
 from .notifier import async_notify_text
 from .app_setup import async_get_extensions
 from .calllog import CallLog
+from .livecalls import LiveCalls
 from .phonebook import Phonebook, normalize
 from .callrules import BLOCK_LIST_VARIABLE, DND_VARIABLE, CallRules
 from .voicemail import AnsweringMachine, describe
@@ -86,6 +87,7 @@ class PbxCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self.phonebook = Phonebook(hass, entry.entry_id, self.async_update_listeners)
         self.rules = CallRules(hass, entry.entry_id, self.async_update_listeners)
         self.voicemail = AnsweringMachine(hass, entry.entry_id, self.async_update_listeners)
+        self.live = LiveCalls(self.async_update_listeners)
         self.hub_device_id: str | None = None
         self._trunk_alerts: set[str] = set()
         self._last_provider: dict[str, str | None] = {}

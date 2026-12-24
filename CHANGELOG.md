@@ -1,5 +1,16 @@
 # Änderungen
 
+## 0.31.0
+- Neu: Die Telefon-Karte lässt sich jetzt bedienen wie die Telefon-App auf dem Handy, mit Start, Wähltasten, Kontakten und Anrufbeantworter. Farben und Flächen kommen weiter vom Dashboard.
+- Neu: Suche über Kontakte und Anrufe, Menü mit drei Punkten für Einstellungen, Nebenstellen, Sperrliste, Ansage und das Löschen der Anrufliste.
+- Neu: Anrufliste mit Filtern, nach Heute, Gestern und Älter gegliedert. Mehrere Anrufe derselben Nummer stehen in einer Zeile. Antippen zeigt Dauer und Aktionen.
+- Neu: Wähltasten mit Kontaktvorschlag (auch über die Buchstaben), langes Drücken auf 0 gibt ein +, langes Drücken auf Löschen leert die Nummer.
+- Neu: Auswahl "Anrufen über" (dieses Gerät oder eine Nebenstelle). Die letzte Wahl merkt sich das Gerät.
+- Neu: Kontakte lassen sich bearbeiten.
+- Neu: Nachrichten mit eigenem Spieler zum Spulen. Die Wiedergabe läuft weiter, auch wenn sich in Home Assistant etwas ändert.
+- Neu: Ansicht über den ganzen Bildschirm für laufende Gespräche. Der Status einer Nebenstelle meldet dafür im Attribut "gespraech", ob es klingelt, gewählt wird oder verbunden ist, und seit wann.
+- Geändert: Tippen auf den Hörer ruft sofort über das gewählte Telefon an, ohne weitere Rückfrage.
+
 ## 0.30.2
 - Behoben: Wurde die Integration neu geladen, während es klingelte, blieb sie bis zum nächsten Neustart von Home Assistant tot.
 - Behoben: Die Meldung "Eingehender Anruf" klingelte weiter, obwohl der Anrufbeantworter schon dran war. Riss die Verbindung zur Anlage beim Klingeln ab, hörte sie gar nicht mehr auf.

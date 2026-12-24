@@ -1,45 +1,68 @@
-/* SIP HomePBX – Telefon-Karte für das Dashboard. Findet die Entitäten selbst (Plattform sip_homepbx). */
-const VERSION = "0.30.2";
+/* SIP HomePBX – Telefon-Karte für das Dashboard. Findet die Entitäten selbst (Plattform sip_homepbx).
+   Bedienung wie eine Handy-Telefon-App, Farben und Flächen aus den Variablen der Seite. */
+const VERSION = "0.31.0";
 const DOMAIN = "sip_homepbx";
-const TABS = [
-  ["home", "Übersicht", "mdi:phone"],
-  ["calls", "Anrufe", "mdi:phone-log"],
-  ["msgs", "Nachrichten", "mdi:voicemail"],
-  ["set", "Einstellungen", "mdi:cog-outline"],
+const NAV = [
+  ["start", "Start", "mdi:home"],
+  ["dial", "Wähltasten", "mdi:dialpad"],
+  ["cons", "Kontakte", "mdi:account-multiple"],
+  ["msgs", "Anrufbeantworter", "mdi:voicemail"],
 ];
+const FILTERS = [["", "Alle"], ["verpasst", "Verpasst"], ["eingehend", "Eingehend"], ["ausgehend", "Ausgehend"], ["intern", "Intern"]];
 const DIR = {
-  eingehend: ["mdi:phone-incoming", "var(--ok)"],
-  ausgehend: ["mdi:phone-outgoing", "#5cb0ff"],
-  intern: ["mdi:phone-in-talk", "var(--mt)"],
-  verpasst: ["mdi:phone-missed", "var(--bad)"],
+  eingehend: ["mdi:phone-incoming", "Eingehend"],
+  ausgehend: ["mdi:phone-outgoing", "Ausgehend"],
+  intern: ["mdi:phone-in-talk", "Intern"],
+  verpasst: ["mdi:phone-missed", "Verpasst"],
 };
 const STATE_WORD = { idle: "frei", in_call: "im Gespräch", offline: "offline", unavailable: "nicht erreichbar", unknown: "nicht erreichbar" };
-const PAGE = 8;
+const KEYS = [["1", ""], ["2", "ABC"], ["3", "DEF"], ["4", "GHI"], ["5", "JKL"], ["6", "MNO"], ["7", "PQRS"], ["8", "TUV"], ["9", "WXYZ"], ["*", ""], ["0", "+"], ["#", ""]];
+const PAGE = 15;
+const VIA_KEY = "sip_homepbx_via";
+const HERE = "here";
+const LONG_MS = 500;
 
 const esc = (s) =>
   String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const dayKey = (d) => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
 const hasNumber = (n) => /\d/.test(String(n || ""));
+const dialable = (n) => String(n || "").replace(/[^\d+*#]/g, "");
+/* Vergleichsform: nur Ziffern, +49 und 0049 werden zu 0 */
+const plain = (n) => { const s = String(n || "").replace(/^\s*\+/, "00").replace(/\D/g, ""); return s.replace(/^0049/, "0"); };
+const clock = (s) => { s = Math.max(0, Math.floor(s || 0)); const m = Math.floor(s / 60), h = Math.floor(m / 60); return (h ? `${h}:${String(m % 60).padStart(2, "0")}` : `${m}`) + `:${String(s % 60).padStart(2, "0")}`; };
+const fold = (s) => String(s || "").toLowerCase().replace(/ß/g, "ss").normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+/* Name als Tastenfolge: Anna -> 2662 */
+const T9 = {}; KEYS.forEach(([k, l]) => { if (/\d/.test(k) && k !== "0") for (const c of l.toLowerCase()) T9[c] = k; });
+const t9 = (w) => [...fold(w)].map((c) => T9[c] || (/\d/.test(c) ? c : "")).join("");
+const ic = (i, s = "") => `<ha-icon icon="${i}"${s ? ` style="${s}"` : ""}></ha-icon>`;
+const avatar = (name) => { const m = /[\p{L}]/u.exec(name || ""); return m ? `<span class="av">${esc(m[0].toUpperCase())}</span>` : `<span class="av n">${ic("mdi:account")}</span>`; };
 
 class SipHomepbxCard extends HTMLElement {
   constructor() {
     super();
     this.attachShadow({ mode: "open" });
-    this._tab = "home";
-    this._filter = "all";
+    this._view = "start";
+    this._filter = "";
     this._lim = PAGE;
-    this._open = { book: false, bl: false };
+    this._q = "";
+    this._row = "";
+    this._num = "";
     this._sig = "";
     this._ready = false;
     this._aud = null;
+    this._outside = (e) => { if (this._menuOpen && !e.composedPath().includes(this.shadowRoot.querySelector("#menuwrap"))) this._menu(false); };
   }
 
   setConfig(config) {
     this._config = config || {};
     if (!this._ready) this._build();
   }
-  connectedCallback() { if (this._hass) this._phoneInit(); }
-  disconnectedCallback() { if (this._phoneOff) { this._phoneOff(); this._phoneOff = null; } clearInterval(this._phTick); }
+  connectedCallback() { document.addEventListener("pointerdown", this._outside); if (this._hass) this._phoneInit(); }
+  disconnectedCallback() {
+    document.removeEventListener("pointerdown", this._outside);
+    if (this._phoneOff) { this._phoneOff(); this._phoneOff = null; }
+    clearInterval(this._phTick); clearInterval(this._liveTick); this._liveTick = null; clearTimeout(this._lpT);
+  }
   getCardSize() { return 12; }
   getGridOptions() { return { columns: 12, min_columns: 6 }; }
 
@@ -50,7 +73,9 @@ class SipHomepbxCard extends HTMLElement {
     const sig = this._signature();
     if (sig === this._sig) return;
     this._sig = sig;
-    if (this._busy()) { this._pending = true; return; }
+    this._watchExtCall();
+    if (this._extCall) this._drawPhone();
+    if (this._busy()) { this._pending = true; this._renderLive(); return; }
     this._render();
   }
 
@@ -82,7 +107,7 @@ class SipHomepbxCard extends HTMLElement {
       if (!s) continue;
       const r = (this._hass.entities || {})[id] || {};
       const same = (key) => (this._ent[key] || []).find((x) => ((this._hass.entities || {})[x] || {}).device_id === r.device_id);
-      list.push({ num: String(s.attributes.nummer || this._deviceExt(id) || "?"), label: s.attributes.bezeichnung || "", state: s.state, dnd: same("dnd"), qr: same("phone_setup") });
+      list.push({ num: String(s.attributes.nummer || this._deviceExt(id) || "?"), label: s.attributes.bezeichnung || "", state: s.state, call: s.attributes.gespraech || null, dnd: same("dnd"), qr: same("phone_setup") });
     }
     return list.sort((a, b) => a.num.localeCompare(b.num, undefined, { numeric: true }));
   }
@@ -96,13 +121,14 @@ class SipHomepbxCard extends HTMLElement {
   _signature() {
     this._ent = this._entities();
     const ids = Object.values(this._ent).flat();
-    return ids.map((id) => { const s = this._hass.states[id]; return s ? id + "=" + s.state + "|" + s.last_updated : id; }).join(";") + "#" + this._tab;
+    return ids.map((id) => { const s = this._hass.states[id]; return s ? id + "=" + s.state + "|" + s.last_updated : id; }).join(";") + "#" + (this._isDark() ? 1 : 0);
   }
 
-  /* Nur echte Texteingaben halten das Neuzeichnen auf, keine Schalter */
+  /* Nur echte Texteingaben halten das Neuzeichnen auf, keine Schalter. Die Rufnummer merkt sich die Karte selbst. */
   _busy() {
+    if (this._drag) return true;
     const a = this.shadowRoot.activeElement;
-    if (!a || !a.closest || !a.closest("#main")) return false;
+    if (!a || !a.closest || !a.closest("#main") || a.id === "pnum") return false;
     if (a.tagName === "TEXTAREA" || a.tagName === "SELECT") return true;
     return a.tagName === "INPUT" && /^(text|number|tel|password|search|email|url)$/.test(a.type || "text");
   }
@@ -123,294 +149,444 @@ class SipHomepbxCard extends HTMLElement {
     this._ready = true;
     this.shadowRoot.innerHTML = `
 <style>
-:host{--acc:var(--sip-accent,#5468d4);--g:var(--glass,rgba(255,255,255,.065));--ln:var(--line,rgba(255,255,255,.1));--tx:var(--fg,var(--primary-text-color));--mt:var(--mut,var(--secondary-text-color));
- --ok:#1f8a4c;--bad:#d9382a;--warn:#c25f0a;display:block;color:var(--tx);font-family:var(--ff,"Inter","Segoe UI",Roboto,system-ui,sans-serif);font-variant-numeric:tabular-nums;container-type:inline-size}
+:host{--acc:var(--sip-accent,#5468d4);--g:var(--glass,rgba(255,255,255,.065));--ln:var(--line,rgba(255,255,255,.1));--tx:var(--fg,var(--primary-text-color));--mt:var(--mut,var(--secondary-text-color));--sd:var(--sh,0 0 0 transparent);
+ --soft:color-mix(in srgb,var(--tx) 5%,transparent);--call:#1f8a4c;--end:#d9382a;--ok:#1f8a4c;--bad:#d9382a;--warn:#c25f0a;
+ display:block;max-width:720px;margin:0 auto;color:var(--tx);font-family:var(--ff,"Inter","Segoe UI",Roboto,system-ui,sans-serif);font-variant-numeric:tabular-nums;container-type:inline-size}
 :host([dark]){--ok:#55cf78;--bad:#ff5a3d;--warn:#ffa24d}
-*{box-sizing:border-box}
-ha-icon{--mdc-icon-size:20px;display:inline-flex;flex:none}
-#main{display:flex;flex-direction:column;gap:18px}
-.tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:14px}
-.tab{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:56px;padding:6px 2px;border-radius:16px;cursor:pointer;font-size:clamp(9.5px,3.3cqw,12.5px);font-weight:600;letter-spacing:-.01em;background:var(--g);box-shadow:inset 0 0 0 1px var(--ln),var(--sh,none);-webkit-tap-highlight-color:transparent;min-width:0;white-space:nowrap}
-.tab ha-icon{--mdc-icon-size:22px;color:var(--acc)}
-.tab.on{background:color-mix(in srgb,var(--tx) 16%,transparent);font-weight:700}
-.stat{display:flex;align-items:center;gap:14px;padding:16px;border-radius:22px;background:var(--g);box-shadow:inset 0 0 0 1px var(--ln),var(--sh,none)}
-.stat .big{width:56px;height:56px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex:none;background:color-mix(in srgb,var(--c) 20%,transparent);color:var(--c);box-shadow:0 0 22px color-mix(in srgb,var(--c) 28%,transparent)}
-.stat .big ha-icon{--mdc-icon-size:30px}
-.stat b{display:block;font-size:1.2rem;font-weight:700;letter-spacing:-.02em}
-.stat small{display:block;color:var(--mt);font-size:.84rem;margin-top:2px}
-.stat.ok{--c:var(--ok)}.stat.bad{--c:var(--bad)}.stat.warn{--c:var(--warn)}.stat.call{--c:#5cb0ff}
-.tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.tile{display:flex;flex-direction:column;gap:2px;padding:14px;border-radius:20px;background:var(--g);box-shadow:inset 0 0 0 1px var(--ln),var(--sh,none);cursor:pointer;text-align:left;color:var(--tx);min-height:84px;position:relative}
-.tile ha-icon{--mdc-icon-size:24px;color:var(--mt)}
-.tile b{font-size:1.5rem;font-weight:700;letter-spacing:-.03em;line-height:1.1}
-.tile small{color:var(--mt);font-size:.8rem}
-.tile.hot{background:color-mix(in srgb,var(--c) 15%,var(--g));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--c) 45%,transparent)}
-.tile.hot ha-icon{color:var(--c)}
-h3{margin:0 0 10px;font-size:1.12rem;font-weight:700;letter-spacing:-.015em;display:flex;align-items:center;gap:8px;color:var(--tx)}
-h3 ha-icon{color:var(--acc);--mdc-icon-size:22px}
-h3.fold{cursor:pointer;margin:0;min-height:44px;-webkit-tap-highlight-color:transparent}
-h3.fold .n{font-size:.8rem;font-weight:600;color:var(--mt);margin-left:auto}
-h3.fold .chev{transition:transform .2s;color:var(--mt)}h3.fold.open .chev{transform:rotate(180deg)}
-.day{margin:6px 2px 0;font-size:.78rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--mt)}
-.sec{display:flex;flex-direction:column;gap:8px}
-.row{display:flex;align-items:center;gap:10px;padding:11px 14px;min-height:56px;border-radius:16px;background:var(--g);box-shadow:inset 0 0 0 1px var(--ln),var(--sh,none);color:var(--tx);width:100%;text-align:left}
-.row.tap{cursor:pointer;-webkit-tap-highlight-color:transparent}
-.row .t{flex:1;min-width:0}.row .t b{font-weight:650}.row .t small{display:block;font-size:.8rem;color:var(--mt);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.row.col{flex-direction:column;align-items:stretch;gap:8px}
-.row.col>b{font-weight:650}
-.empty{color:var(--mt);padding:4px 2px;font-size:.85rem}
-.sec>.empty{padding:12px 14px;border-radius:16px;background:var(--g);box-shadow:inset 0 0 0 1px var(--ln)}
-.warnbox{padding:12px 14px;border-radius:16px;font-size:.88rem;background:color-mix(in srgb,var(--bad) 14%,var(--g));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--bad) 45%,transparent)}
-button{font:inherit;font-weight:600;cursor:pointer;border:0;border-radius:14px;padding:10px 16px;min-height:44px;background:color-mix(in srgb,var(--acc) 85%,#000);color:#fff;-webkit-tap-highlight-color:transparent}
-button.ghost{background:var(--g);color:var(--tx);box-shadow:inset 0 0 0 1px var(--ln),var(--sh,none)}
-button.danger{color:var(--bad);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--bad) 45%,transparent)}
-button.solid-danger{background:var(--bad);color:#fff}
-button.sm{padding:8px 14px;font-size:.86rem;border-radius:12px}
-button:disabled,.sw.dis{opacity:.4;pointer-events:none}
-.chipsel{display:flex;gap:8px;flex-wrap:wrap}
-.chipsel button{min-height:40px;border-radius:999px;padding:8px 14px;font-size:.86rem}
-.chipsel button.on{background:color-mix(in srgb,var(--tx) 16%,transparent);color:var(--tx);box-shadow:inset 0 0 0 1px var(--ln)}
+*{box-sizing:border-box}[hidden]{display:none!important}
+ha-icon{--mdc-icon-size:22px;display:inline-flex;flex:none}
+button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation;text-align:left}
+button:disabled,.dis{opacity:.42;pointer-events:none}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.s{background:var(--g);box-shadow:inset 0 0 0 1px var(--ln),var(--sd)}
+button{transition:transform .18s,background .2s}button:active{transform:scale(.97)}
+.top{display:flex;gap:10px;margin-bottom:10px;align-items:center}
+.srch{flex:1;min-width:0;display:flex;align-items:center;gap:10px;height:50px;border-radius:18px;padding:0 6px 0 14px;color:var(--mt)}
+.srch input{flex:1;min-width:0;height:48px;border:0;background:none;outline:0;color:var(--tx);font:inherit;font-size:16px;padding:0}.srch input::placeholder{color:var(--mt);opacity:1}
+.srch input::-webkit-search-cancel-button{display:none}.srch:focus-within{box-shadow:inset 0 0 0 2px var(--acc)}
+#sx{width:42px;height:42px;display:grid;place-items:center;border-radius:50%}#sx[hidden]{display:none}
+.ib{width:50px;height:50px;border-radius:18px;display:grid;place-items:center;flex:none}
+#menuwrap{position:relative;flex:none}
+.menu{position:absolute;right:0;top:56px;z-index:6;width:250px;border-radius:20px;padding:6px;background:var(--bg,var(--card-background-color));box-shadow:inset 0 0 0 1px var(--ln),0 14px 40px rgba(0,0,0,.4);transform-origin:100% 0;animation:pop .16s ease-out}.menu[hidden]{display:none}
+.menu button{display:flex;align-items:center;gap:13px;width:100%;min-height:48px;padding:0 13px;border-radius:14px;font-size:14.5px;font-weight:600}.menu ha-icon{color:var(--mt)}.menu button:hover{background:var(--soft)}
+@keyframes pop{from{opacity:0;transform:scale(.94)}}@keyframes in{from{opacity:0;transform:translateY(6px)}}
+.title{font-size:21px;font-weight:700;letter-spacing:-.02em}
+.nav{display:flex;gap:4px;padding:5px;border-radius:20px;margin-bottom:12px}
+.nav button{flex:1 1 auto;min-height:52px;padding:5px 4px;border-radius:16px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:clamp(10px,2.85cqw,13px);font-weight:600;letter-spacing:-.015em;color:var(--mt);position:relative;white-space:nowrap}
+.nav button.on{background:var(--acc);color:#fff;box-shadow:0 4px 14px color-mix(in srgb,var(--acc) 45%,transparent)}
+.nav i{position:absolute;top:3px;left:calc(50% + 7px);min-width:16px;height:16px;padding:0 4px;border-radius:9px;background:#ffb52e;color:#241a00;font-size:10px;font-weight:700;line-height:16px;font-style:normal;text-align:center}
+#main.in{animation:in .22s ease-out}
+.stat{display:flex;align-items:center;gap:9px;width:100%;font-size:13px;color:var(--mt);min-height:48px;margin:-6px 0 0;padding:0 4px}
+.dot{width:9px;height:9px;border-radius:50%;background:color-mix(in srgb,var(--mt) 55%,transparent);flex:none}.dot.ok{background:var(--ok);box-shadow:0 0 8px color-mix(in srgb,var(--ok) 55%,transparent)}.dot.bad{background:var(--bad)}.dot.call{background:var(--warn)}
+.box1{padding:12px 14px;border-radius:18px;font-size:14px;line-height:1.45;margin-bottom:10px;background:color-mix(in srgb,var(--c,var(--bad)) 14%,var(--g));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--c,var(--bad)) 45%,transparent)}
+.box1 small{display:block;color:var(--mt);font-size:12.5px}
+.live{display:flex;align-items:center;gap:12px;border-radius:18px;padding:8px 8px 8px 12px;margin-bottom:10px;background:color-mix(in srgb,var(--acc) 18%,var(--g));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--acc) 48%,transparent)}
+.live .t{flex:1;min-height:48px;display:flex;flex-direction:column;justify-content:center}
+.chips{display:flex;gap:7px;overflow-x:auto;scrollbar-width:none;margin:0 -14px 0 0;padding:4px 14px 6px 0}.chips::-webkit-scrollbar{display:none}
+.chip{padding:0 14px;height:40px;border-radius:99px;font-size:13.5px;font-weight:600;white-space:nowrap;flex:none;position:relative}.chip:after{content:"";position:absolute;inset:-4px 0}.chip.on{background:var(--acc);color:#fff;box-shadow:none}
+h3{margin:18px 4px 10px;font-size:18px;font-weight:700;letter-spacing:-.015em;display:flex;align-items:center;gap:9px;scroll-margin-top:16px}h3 ha-icon{color:var(--mt);--mdc-icon-size:20px}h3.f{margin-top:8px}
+.lst{display:grid;gap:8px}
+.row{border-radius:18px;overflow:hidden}
+.rh{display:flex;align-items:center}
+.rm{flex:1;min-width:0;display:grid;grid-template-columns:42px minmax(0,1fr);gap:12px;align-items:center;min-height:62px;padding:8px 4px 8px 12px;border-radius:18px}
+.av{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;font-weight:650;font-size:17px;flex:none;background:color-mix(in srgb,var(--acc) 30%,transparent);color:color-mix(in srgb,var(--acc) 35%,var(--tx))}.av.n{background:color-mix(in srgb,var(--mt) 24%,transparent);color:var(--mt)}
+.t{min-width:0;display:block}.t b{display:block;font-size:15px;font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.t small{display:block;font-size:12.5px;color:var(--mt);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.t small ha-icon{--mdc-icon-size:15px;vertical-align:-3px;margin-right:4px}
+.mis b,.mis small ha-icon{color:var(--bad)}
+.cb{width:48px;height:48px;border-radius:50%;display:grid;place-items:center;flex:none;color:var(--ok);margin-right:7px}
+.more{padding:2px 12px 12px;display:grid;gap:9px;animation:in .18s ease-out}.more p{margin:0;font-size:12.5px;color:var(--mt);line-height:1.55}.more p ha-icon{--mdc-icon-size:14px;vertical-align:-2px;margin-right:4px}
+.ac{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:7px}
+.ac button{min-height:58px;border-radius:14px;font-size:clamp(10.8px,3cqw,13px);font-weight:600;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;box-shadow:inset 0 0 0 1px var(--ln);background:var(--soft)}
+.go{background:var(--call)!important;color:#fff!important;box-shadow:none!important}.del,.menu .del ha-icon{color:var(--bad)}
+.numrow{display:grid;grid-template-columns:48px minmax(0,1fr) 48px;align-items:center;height:56px}
+#pnum{width:100%;border:0;background:none;outline:0;color:var(--tx);font:inherit;font-size:clamp(20px,7cqw,31px);font-weight:600;letter-spacing:-.01em;text-align:center;padding:0;height:52px}#pnum::placeholder{color:var(--mt);opacity:.7;font-size:17px;font-weight:500}
+#pdel{width:48px;height:48px;display:grid;place-items:center;border-radius:50%;color:var(--mt)}
+.sug{height:58px;margin-bottom:9px}.sug .rm{min-height:56px;padding:4px 4px 4px 10px;grid-template-columns:38px minmax(0,1fr)}.sug .av{width:36px;height:36px;font-size:15px}
+.keys{display:grid;grid-template-columns:repeat(3,1fr);gap:9px 12px;max-width:330px;margin:0 auto;width:100%;user-select:none;-webkit-user-select:none}
+.keys button{height:62px;border-radius:32px;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1;-webkit-touch-callout:none}.keys b{font-size:26px;font-weight:600}.keys small{font-size:10px;letter-spacing:.14em;color:var(--mt);margin-top:4px;height:10px}
+.keys button:active{background:color-mix(in srgb,var(--acc) 40%,var(--g))}
+.via{margin:12px 0 10px}.via>small{display:flex;justify-content:space-between;gap:8px;font-size:12.5px;color:var(--mt);margin:0 4px 6px;font-weight:600}.via>small span{font-weight:500}
+.via div{display:grid;grid-template-columns:repeat(auto-fit,minmax(66px,1fr));gap:7px}
+.via button{min-height:52px;border-radius:16px;font-size:13px;font-weight:650;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-width:0;padding:0 4px}.via button small{font-size:11px;font-weight:500;color:var(--mt);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.via .on{background:var(--acc);color:#fff;box-shadow:none}.via .on small{color:#ffffffd0}
+.big{width:100%;height:56px;border-radius:28px;display:flex;align-items:center;justify-content:center;gap:10px;font-weight:650;font-size:16px}
+.pri{background:var(--acc);color:#fff;border-radius:16px;min-height:48px;padding:0 18px;font-weight:650;display:inline-flex;align-items:center;justify-content:center;gap:9px;font-size:14.5px}
+.gb,button.ghost{min-height:48px;padding:0 15px;border-radius:16px;font-weight:650;font-size:14px;display:inline-flex;align-items:center;justify-content:center;gap:8px;box-shadow:inset 0 0 0 1px var(--ln);background:var(--soft)}.gb ha-icon{--mdc-icon-size:19px}
+.dl,button.danger{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--bad) 45%,transparent);color:var(--bad)}
+button.solid-danger{background:var(--end);color:#fff;border-radius:16px;min-height:48px;padding:0 18px;font-weight:650}
+.let{margin:12px 6px 6px;font-size:13px;font-weight:700;color:var(--mt)}
+.vm{border-radius:20px;padding:12px;display:grid;gap:10px}.vh{display:grid;grid-template-columns:42px minmax(0,1fr);gap:12px;align-items:center}
+.pl{display:grid;grid-template-columns:48px minmax(0,1fr) auto;gap:12px;align-items:center;font-size:12.5px;color:var(--mt)}.pb{width:48px;height:48px;border-radius:50%;background:var(--acc);color:#fff;display:grid;place-items:center}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:40px;background:none;margin:0;padding:0;cursor:pointer;min-width:0}
+input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:linear-gradient(var(--acc),var(--acc)) 0/var(--p,0%) 100% no-repeat,color-mix(in srgb,var(--mt) 30%,transparent)}
+input[type=range]::-moz-range-track{height:6px;border-radius:3px;background:color-mix(in srgb,var(--mt) 30%,transparent)}input[type=range]::-moz-range-progress{height:6px;border-radius:3px;background:var(--acc)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;border-radius:50%;background:#fff;margin-top:-5px;box-shadow:0 1px 4px #0007}input[type=range]::-moz-range-thumb{width:16px;height:16px;border:0;border-radius:50%;background:#fff;box-shadow:0 1px 4px #0007}
+input[type=range]:disabled{opacity:.6}input[type=range]:disabled::-webkit-slider-thumb{visibility:hidden}
+.two{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px}
+.set{border-radius:18px;padding:9px 14px;display:flex;align-items:center;gap:12px;min-height:60px}.set .t{flex:1}.set .t b,.set .t small{white-space:normal}
+.sw{position:relative;width:46px;height:28px;flex:none;display:inline-block}.sw input{opacity:0;position:absolute;left:-8px;top:-10px;width:62px;height:48px;margin:0;cursor:pointer;z-index:1}
+.sw i{position:absolute;inset:0;border-radius:14px;background:color-mix(in srgb,var(--mt) 35%,transparent);transition:.2s}.sw i:after{content:"";position:absolute;left:3px;top:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:.2s;box-shadow:0 1px 3px rgba(0,0,0,.3)}
+.sw input:checked+i{background:var(--acc)}.sw input:checked+i:after{transform:translateX(18px)}.sw input:focus-visible+i{outline:2px solid var(--acc);outline-offset:2px}
+input.f,select.f,textarea.f{font:inherit;font-size:16px;background:color-mix(in srgb,var(--tx) 7%,transparent);color:var(--tx);border:0;box-shadow:inset 0 0 0 1px var(--ln);border-radius:14px;padding:10px 12px;min-height:48px;min-width:0}
+select option{color:#222}textarea{resize:vertical}.w{width:100%}
+.ext{border-radius:20px;padding:10px 14px;display:grid;gap:6px}.exh{display:flex;align-items:center;gap:11px;min-height:48px}.exh .t{flex:1}.exb{display:flex;align-items:center;gap:10px;min-height:44px;font-size:13.5px;color:var(--mt)}.exb span:first-child{flex:1}
 .btns{display:flex;flex-wrap:wrap;gap:8px}
-input,select,textarea{font:inherit;background:color-mix(in srgb,var(--tx) 7%,transparent);color:var(--tx);border:0;box-shadow:inset 0 0 0 1px var(--ln);border-radius:12px;padding:11px 12px;min-height:44px}
-select option{color:#222}
-input.w,select.w,textarea.w{width:100%}
-textarea{resize:vertical}
-.row.ext{flex-wrap:wrap;row-gap:10px}
-.dot{width:10px;height:10px;border-radius:50%;background:color-mix(in srgb,var(--mt) 50%,transparent);flex:none}
-.dot.ok{background:var(--ok);box-shadow:0 0 8px color-mix(in srgb,var(--ok) 55%,transparent)}.dot.bad{background:var(--bad)}.dot.call{background:var(--warn)}
-.acts{display:flex;flex-wrap:wrap;align-items:center;gap:8px;width:100%;padding-left:20px}
-.dnd{display:flex;align-items:center;gap:8px;margin-left:auto;font-size:.85rem;color:var(--mt);min-height:44px}
-.sw{position:relative;width:46px;height:28px;flex:none;display:inline-block}.sw input{opacity:0;width:100%;height:100%;margin:0;position:absolute;cursor:pointer;z-index:1;min-height:0}
-.sw i{position:absolute;inset:0;border-radius:14px;background:color-mix(in srgb,var(--mt) 35%,transparent);transition:.2s}
-.sw i:after{content:"";position:absolute;left:3px;top:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:.2s;box-shadow:0 1px 3px rgba(0,0,0,.3)}
-.sw input:checked+i{background:var(--acc)}.sw input:checked+i:after{transform:translateX(18px)}
-.qr{text-align:center;padding:14px;border-radius:20px;background:var(--g);box-shadow:inset 0 0 0 1px var(--ln)}.qr img{width:240px;max-width:90%;background:#fff;padding:8px;border-radius:12px;margin:8px 0}
-#dlg::backdrop,#ph::backdrop{background:none}
-#dlg,#ph{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;color:inherit;box-sizing:border-box;background:rgba(0,0,0,.55);display:none;align-items:flex-end;justify-content:center;z-index:99;-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)}
-#dlg.on,#ph.on{display:flex}
-.ph{align-items:stretch}
-.ph .top{display:flex;align-items:center;gap:10px}.ph .top h3{flex:1}
-.ph .num{font-size:1.5rem;text-align:center;letter-spacing:.02em;font-weight:600;min-height:56px;width:100%}
-.keys{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;max-width:320px;width:100%;margin:0 auto}
-.keys button{min-height:54px;font-size:1.35rem;border-radius:18px;padding:0}
-.ph .go{background:#1f8a4c;color:#fff;min-height:54px;font-size:1.05rem}
-.ph .off{background:#d9382a;color:#fff;min-height:54px;flex:1}
-.ph .who{text-align:center;padding:14px 0 4px}.ph .who b{display:block;font-size:1.5rem;letter-spacing:-.02em;overflow-wrap:anywhere}.ph .who span{display:block;color:var(--mt);margin-top:6px;font-size:1.05rem}
-.ph .btns button{flex:1}
-.ph .list{display:flex;flex-direction:column;gap:6px}
-.ph .row ha-icon{color:var(--ok)}
-.box{background:var(--card,var(--bg,var(--card-background-color)));background-image:linear-gradient(var(--g),var(--g));color:var(--tx);border-radius:30px 30px 0 0;padding:20px 18px calc(22px + env(safe-area-inset-bottom));width:min(100vw,520px);max-height:90vh;overflow:auto;display:flex;flex-direction:column;gap:12px;box-shadow:inset 0 0 0 1px var(--ln)}
-.box h3{margin:0;font-size:1.2rem}
-.box label{font-size:.78rem;color:var(--mt);display:block;margin-bottom:3px}
-.box p{margin:0;color:var(--mt);font-size:.92rem}
-.err{color:var(--bad);font-size:.85rem}
-audio{width:100%}
-.pick{display:flex;flex-wrap:wrap;gap:6px}.pick button{min-height:36px;padding:6px 12px;font-size:.82rem;border-radius:999px}
+.note,.empty{font-size:13px;color:var(--mt);margin:8px 6px 0;line-height:1.45}
+.none{border-radius:20px;padding:30px 20px;text-align:center;color:var(--mt);font-size:14px;line-height:1.5}.none ha-icon{--mdc-icon-size:34px;margin-bottom:8px}.none b{display:block;color:var(--tx);font-size:16px;margin-bottom:3px}
+.qr{text-align:center;padding:14px;border-radius:20px;margin-bottom:8px}.qr img{width:240px;max-width:90%;background:#fff;padding:8px;border-radius:12px;margin:8px 0}
+dialog{color:inherit;border:0;padding:0;margin:0;position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;display:none;z-index:99}dialog::backdrop{background:none}
+#dlg{background:rgba(0,0,0,.55);align-items:flex-end;justify-content:center}#dlg.on{display:flex}
+.box{background:var(--bg,var(--card-background-color));color:var(--tx);border-radius:30px 30px 0 0;padding:20px 18px calc(22px + env(safe-area-inset-bottom));width:min(100vw,520px);max-height:90vh;overflow:auto;display:flex;flex-direction:column;gap:12px;box-shadow:inset 0 0 0 1px var(--ln);animation:in .22s ease-out}
+.box h3{margin:0;font-size:20px}.box label{font-size:12.5px;color:var(--mt);display:block;margin-bottom:4px}.box p{margin:0;color:var(--mt);font-size:14px;line-height:1.45}
+.box input,.box select,.box textarea{font:inherit;font-size:16px;background:color-mix(in srgb,var(--tx) 7%,transparent);color:var(--tx);border:0;box-shadow:inset 0 0 0 1px var(--ln);border-radius:14px;padding:10px 12px;min-height:48px}
+.err{color:var(--bad);font-size:13.5px}.err:empty{display:none}
+.pick{display:flex;flex-wrap:wrap;gap:6px}.pick button{min-height:44px;font-size:13px;border-radius:99px}
+#ph{background:var(--sky,linear-gradient(transparent,transparent)),var(--bg,var(--card-background-color));flex-direction:column;align-items:center;text-align:center;overflow:auto;padding:calc(56px + env(safe-area-inset-top)) 24px calc(40px + env(safe-area-inset-bottom))}#ph.on{display:flex}
+#ph .av{width:132px;height:132px;font-size:52px;margin-bottom:22px;box-shadow:0 0 44px color-mix(in srgb,var(--acc) 40%,transparent)}#ph .av ha-icon{--mdc-icon-size:64px}
+#ph h2{margin:0;font-size:29px;font-weight:700;letter-spacing:-.03em;overflow-wrap:anywhere;max-width:100%}#ph p{margin:6px 0 0;color:var(--mt);font-size:16px}#ph #pst{margin-top:22px;font-size:17px;font-weight:650;color:var(--tx);max-width:340px}
+.hint{margin-top:20px;border-radius:20px;padding:14px 16px;font-size:14px;line-height:1.5;max-width:340px;display:flex;gap:12px;text-align:left;align-items:center}.hint ha-icon{color:var(--mt);--mdc-icon-size:26px}
+#ph .sp{flex:1;min-height:20px}#ph .keys{margin:16px auto 0;max-width:290px}#ph .keys button{height:54px}
+.cbs{display:flex;gap:44px;margin-bottom:30px;justify-content:center}.rb{display:grid;gap:9px;justify-items:center;font-size:13px;font-weight:600;color:var(--mt)}.rb span{width:68px;height:68px;border-radius:50%;display:grid;place-items:center;color:var(--tx)}.rb ha-icon{--mdc-icon-size:28px}.rb.on span{background:var(--acc);color:#fff}
+.end{display:grid;gap:9px;justify-items:center;font-size:13.5px;font-weight:600}.end span{width:84px;height:84px;border-radius:50%;background:var(--end);color:#fff;display:grid;place-items:center;box-shadow:0 8px 26px color-mix(in srgb,var(--end) 40%,transparent)}.end ha-icon{--mdc-icon-size:38px}.end.yes span{background:var(--call);box-shadow:0 8px 26px color-mix(in srgb,var(--call) 40%,transparent)}
+#pmin{position:absolute;left:14px;top:calc(12px + env(safe-area-inset-top))}
+@media(max-height:840px){.keys{gap:7px 12px}.keys button{height:48px}.keys b{font-size:23px}.keys small{margin-top:2px}.numrow{height:48px}.sug{margin-bottom:7px}.via{margin:7px 0}.nav{margin-bottom:9px}.big{height:52px}#ph{padding-top:calc(40px + env(safe-area-inset-top))}#ph .av{width:104px;height:104px;font-size:42px;margin-bottom:16px}}
+@media(max-height:680px){#ph.k .av{display:none}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
-<div id="stat"></div><div class="tabs" id="tabs"></div><div id="main"></div><dialog id="dlg"></dialog><dialog id="ph"></dialog>`;
-    this.shadowRoot.addEventListener("click", (e) => this._click(e));
-    this.shadowRoot.addEventListener("change", (e) => this._change(e));
-    this.shadowRoot.addEventListener("focusout", () => setTimeout(() => {
-      if (this._pending && !this._busy()) { this._pending = false; this._render(); }
-    }, 150));
+<div id="head"><div class="top"><label class="srch s">${ic("mdi:magnify")}<input id="q" type="search" placeholder="Kontakte durchsuchen" aria-label="Kontakte und Anrufe durchsuchen" autocomplete="off" enterkeyhint="search"><button id="sx" data-a="clearq" aria-label="Suche leeren" hidden>${ic("mdi:close")}</button></label>
+<div id="menuwrap"><button class="ib s" id="mb" data-a="menu" aria-label="Weitere Funktionen" aria-haspopup="menu" aria-expanded="false">${ic("mdi:dots-vertical")}</button><div class="menu" id="menu" role="menu" hidden></div></div></div>
+<div class="nav s" id="nav" role="tablist"></div></div>
+<div class="top" id="back" hidden><button class="ib s" data-a="view" data-v="start" aria-label="Zurück">${ic("mdi:arrow-left")}</button><span class="title">Einstellungen</span></div>
+<div id="live"></div><div id="main"></div><dialog id="dlg"></dialog><dialog id="ph"></dialog>`;
+    const r = this.shadowRoot;
+    r.addEventListener("click", (e) => this._click(e));
+    r.addEventListener("change", (e) => this._change(e));
+    r.addEventListener("input", (e) => this._input(e));
+    r.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && this._menuOpen) { this._menu(false); r.querySelector("#mb").focus(); }
+      if (e.key === "Enter" && e.target.id === "pnum") this._startCall(this._num);
+    });
+    r.addEventListener("focusout", () => setTimeout(() => this._flush(), 150));
+    this._longPress(r);
+  }
+  _flush() { if (this._pending && !this._busy()) { this._pending = false; this._render(); } }
+
+  /* Langes Drücken: 0 wird zu +, Löschen leert die Nummer */
+  _longPress(r) {
+    const stop = () => clearTimeout(this._lpT);
+    r.addEventListener("pointerdown", (e) => {
+      const b = e.target.closest("[data-long]"); stop(); this._lpDone = false;
+      if (e.target.type === "range") this._drag = true;
+      if (!b) return;
+      this._lpT = setTimeout(() => {
+        this._lpDone = true;
+        if (b.dataset.long === "plus") this._type("+"); else { this._num = ""; this._numChanged(); }
+      }, LONG_MS);
+    });
+    for (const n of ["pointerup", "pointercancel"]) r.addEventListener(n, () => { stop(); if (this._drag) { this._drag = false; setTimeout(() => this._flush(), 50); } });
+    r.addEventListener("pointerout", (e) => { if (e.target.closest("[data-long]") && !(e.relatedTarget && e.relatedTarget.closest && e.relatedTarget.closest("[data-long]"))) stop(); });
+    r.addEventListener("contextmenu", (e) => { if (e.target.closest("[data-long],.keys")) e.preventDefault(); });
   }
 
-  _render() {
+  _render(fresh) {
     if (!this._hass) return;
+    if (!this._ent) this._sig = this._signature();
     const $ = (s) => this.shadowRoot.querySelector(s);
     this.toggleAttribute("dark", this._isDark());
     this._down_ = this._down();
-    $("#stat").innerHTML = this._statusCard();
-    $("#tabs").innerHTML = TABS.map(([k, n, i]) => `<div class="tab ${k === this._tab ? "on" : ""}" data-a="tab" data-v="${k}" role="tab"><ha-icon icon="${i}"></ha-icon>${n}</div>`).join("");
-    $("#main").innerHTML = { home: () => this._home(), calls: () => this._calls(), msgs: () => this._msgs(), set: () => this._settings() }[this._tab]();
-    // Wiedergabe erhalten: dasselbe Audio-Element wieder einsetzen (im selben Takt, damit es nicht pausiert)
-    const slot = this.shadowRoot.querySelector("[data-audio]");
-    if (slot && this._aud && slot.dataset.audio === this._aud.dataset.id) slot.replaceWith(this._aud);
+    const set = this._view === "set", msgs = this._msgList().length;
+    $("#head").hidden = set; $("#back").hidden = !set;
+    $("#nav").innerHTML = NAV.map(([k, n, i]) => `<button role="tab" aria-selected="${k === this._view && !this._q}" class="${k === this._view && !this._q ? "on" : ""}" data-a="view" data-v="${k}">${ic(i)}${n}${k === "msgs" && msgs ? `<i aria-label="${msgs} Nachrichten">${msgs}</i>` : ""}</button>`).join("");
+    this._renderLive();
+    const main = $("#main"), act = this.shadowRoot.activeElement, foc = act && act.id === "pnum" ? [act.selectionStart, act.selectionEnd] : null;
+    main.innerHTML = this._q && !set ? this._results() : { start: () => this._start(), dial: () => this._dial(), cons: () => this._cons(), msgs: () => this._msgs(), set: () => this._settings() }[this._view]();
+    if (this._view === "dial" && !this._q) { this._suggest(); if (foc) { const n = $("#pnum"); n.focus(); try { n.setSelectionRange(...foc); } catch {} } }
+    if (fresh) {
+      main.classList.remove("in"); void main.offsetWidth; main.classList.add("in");
+      if (this.getBoundingClientRect().top < 0) this.scrollIntoView({ block: "start" });
+    }
+  }
+  _go(view, then) {
+    this._view = view; this._row = ""; this._q = ""; this._pending = false; this._menu(false);
+    const q = this.shadowRoot.querySelector("#q"); q.value = ""; this.shadowRoot.querySelector("#sx").hidden = true;
+    this._render(true);
+    if (then) { const h = this.shadowRoot.querySelector(then); if (h) h.scrollIntoView({ block: "start" }); }
+  }
+  _menu(open) {
+    if (!!this._menuOpen === open) return;
+    this._menuOpen = open;
+    const m = this.shadowRoot.querySelector("#menu"); m.hidden = !open;
+    this.shadowRoot.querySelector("#mb").setAttribute("aria-expanded", String(open));
+    if (open) m.innerHTML = [["set", "mdi:cog-outline", "Einstellungen"], ["ext", "mdi:phone-classic", "Nebenstellen"], ["bl", "mdi:phone-cancel", "Sperrliste"], ["announce", "mdi:bullhorn-outline", "Ansage sprechen", this._down_], ["clearlog", "mdi:delete-outline", "Anrufliste löschen", !this._attr("call_log", "anrufe").length, "del"]]
+      .map(([a, i, t, off, c]) => `<button role="menuitem" class="${c || ""}" data-a="m-${a}" ${off ? "disabled" : ""}>${ic(i)}${t}</button>`).join("");
   }
 
-  /* ---------- Teile ---------- */
-  _statusCard() {
-    const down = this._down_;
-    const exts = this._extensions();
-    const reach = exts.filter((e) => e.state === "idle" || e.state === "in_call").length;
-    const trunk = this._st(this._one("trunk_connected"));
-    const calls = Number(this._st(this._one("active_calls"))?.state) || 0;
-    const tname = trunk ? (trunk.attributes.friendly_name || "Anschluss").replace(/\s*Verbunden$/i, "") : "Anschluss";
-    let cls, icon, head, sub;
-    if (down) { cls = "bad"; icon = "mdi:phone-off"; head = "Anlage nicht erreichbar"; sub = "Die Telefonanlage antwortet nicht. Telefonieren ist gerade nicht möglich."; }
-    else if (trunk && trunk.state !== "on") { cls = "warn"; icon = "mdi:phone-alert"; head = "Anschluss gestört"; sub = `${tname} nicht verbunden · ${reach} von ${exts.length} Nebenstellen erreichbar`; }
-    else if (calls > 0) { cls = "call"; icon = "mdi:phone-in-talk"; head = "Gespräch läuft"; sub = `${tname} verbunden · ${reach} von ${exts.length} Nebenstellen erreichbar`; }
-    else { cls = "ok"; icon = "mdi:phone-check"; head = "Alles bereit"; sub = `${tname} verbunden · ${reach} von ${exts.length} Nebenstellen erreichbar`; }
-    return `<div class="stat ${cls}" style="margin-bottom:14px"><div class="big"><ha-icon icon="${icon}"></ha-icon></div><div><b>${head}</b><small>${esc(sub)}</small></div></div>`;
+  /* ---------- Bausteine ---------- */
+  _missed() { return this._attr("call_log", "anrufe").filter((c) => c.richtung === "verpasst"); }
+  _msgList() { return this._attr("voicemail_messages", "nachrichten"); }
+  _book() { return this._attr("phonebook", "eintraege"); }
+  _extName(num) { const e = this._extensions().find((x) => x.num === String(num)); return e ? e.label || `Nebenstelle ${e.num}` : ""; }
+  _nameFor(number) {
+    const k = plain(number); if (!k) return "";
+    const hit = this._book().find((x) => plain(x.nummer) === k);
+    return hit ? hit.name : this._extName(number);
   }
-
+  _isBlocked(number) { const k = plain(number); return !!k && this._attr("blocklist", "nummern").some((b) => plain(b.nummer) === k); }
   _sw(id, label, sub) {
     const s = this._st(id);
     if (!s) return "";
     const dis = s.state === "unavailable";
-    return `<div class="row"><div class="t"><b>${esc(label)}</b>${sub ? `<small>${esc(sub)}</small>` : ""}</div>
-<label class="sw ${dis ? "dis" : ""}"><input type="checkbox" data-a="toggle" data-id="${id}" ${s.state === "on" ? "checked" : ""} ${dis ? "disabled" : ""}><i></i></label></div>`;
+    return `<label class="set s ${dis ? "dis" : ""}"><span class="t"><b>${esc(label)}</b>${sub ? `<small>${esc(sub)}</small>` : ""}</span><span class="sw"><input type="checkbox" role="switch" data-a="toggle" data-id="${id}" ${s.state === "on" ? "checked" : ""} ${dis ? "disabled" : ""}><i></i></span></label>`;
   }
-  _field(key, label, { type = "text", wide = false, area = false } = {}) {
-    const id = this._one(key); const s = this._st(id);
-    if (!s) return "";
-    const v = type === "password" || s.state === "unknown" || s.state === "unavailable" ? "" : s.state;
-    const ph = type === "password" ? "neue PIN eingeben" : "";
-    const input = area
-      ? `<textarea class="w" rows="3" ${s.attributes.max ? `maxlength="${s.attributes.max}"` : ""} data-a="set" data-id="${id}">${esc(v)}</textarea>`
-      : `<input class="${wide ? "w" : ""}" data-a="set" data-id="${id}" type="${type}" value="${esc(v)}" placeholder="${ph}" ${wide ? "" : 'style="width:55%;min-width:0"'}>`;
-    return wide || area
-      ? `<div class="row col"><b>${esc(label)}</b>${input}</div>`
-      : `<div class="row"><div class="t"><b>${esc(label)}</b></div>${input}</div>`;
+  _val(key) { const s = this._st(this._one(key)); return !s || s.state === "unknown" || s.state === "unavailable" ? "" : s.state; }
+  _tel(key, label) {
+    const id = this._one(key); if (!this._st(id)) return "";
+    return `<label class="set s"><span class="t"><b>${esc(label)}</b></span><input class="f" data-a="set" data-id="${id}" type="tel" value="${esc(this._val(key))}" placeholder="Nummer" style="width:52%"></label>`;
   }
-  _num(key, label, unit = "s") {
-    const id = this._one(key); const s = this._st(id);
-    if (!s) return "";
-    return `<div class="row"><div class="t"><b>${esc(label)}</b></div><input data-a="setnum" data-id="${id}" type="number" inputmode="numeric" min="${s.attributes.min ?? 0}" max="${s.attributes.max ?? 999}" value="${esc(s.state)}" style="width:90px"> ${unit}</div>`;
+  _secs(key, label) {
+    const id = this._one(key); const s = this._st(id); if (!s) return "";
+    return `<label class="set s"><span class="t"><b>${esc(label)}</b></span><input class="f" data-a="setnum" data-id="${id}" type="number" inputmode="numeric" min="${s.attributes.min ?? 0}" max="${s.attributes.max ?? 999}" value="${esc(this._val(key))}" style="width:84px;text-align:right"><span>s</span></label>`;
   }
-
+  _editRow(key, label, value, title = label) {
+    if (!this._st(this._one(key))) return "";
+    return `<div class="set s"><div class="t"><b>${esc(label)}</b></div><button class="gb" data-a="edit" data-v="${key}" data-n="${esc(title)}">${esc(value)}</button></div>`;
+  }
   /* Warnung, solange Notruf 110/112 über die Anlage gesperrt ist */
   _sosWarn(short) {
     const s = this._st(this._one("allow_emergency"));
     if (!s || s.state !== "off") return "";
     return short
-      ? `<div class="warnbox"><b>Notruf gesperrt.</b> Anrufe auf 110 und 112 aus den Nebenstellen kommen nicht durch. Im Notfall das Mobiltelefon benutzen oder unter Einstellungen > Sperren freigeben.</div>`
-      : `<div class="warnbox"><b>Achtung:</b> Solange dieser Schalter aus ist, bekommen 110 und 112 aus allen Nebenstellen ein Besetztzeichen.</div>`;
+      ? `<div class="box1"><b>Notruf gesperrt.</b> Anrufe auf 110 und 112 aus den Nebenstellen kommen nicht durch. Im Notfall das Mobiltelefon benutzen oder in den Einstellungen unter „Anrufe und Kosten“ freigeben.</div>`
+      : `<div class="box1" style="margin:0"><b>Achtung:</b> Solange der Notruf-Schalter aus ist, bekommen 110 und 112 aus allen Nebenstellen ein Besetztzeichen.</div>`;
+  }
+  _status() {
+    const exts = this._extensions(), reach = exts.filter((e) => e.state === "idle" || e.state === "in_call").length, trunk = this._st(this._one("trunk_connected"));
+    const sub = `${reach} von ${exts.length} Nebenstellen erreichbar`;
+    if (this._down_) return `<div class="box1"><b>Anlage nicht erreichbar</b><small>Die Telefonanlage antwortet nicht. Telefonieren ist gerade nicht möglich.</small></div>`;
+    if (trunk && trunk.state !== "on") return `<div class="box1" style="--c:var(--warn)"><b>Anschluss gestört</b><small>${esc((trunk.attributes.friendly_name || "Anschluss").replace(/\s*Verbunden$/i, ""))} ist nicht verbunden. ${sub}.</small></div>`;
+    const busy = exts.some((e) => e.state === "in_call") || Number(this._val("active_calls")) > 0;
+    return `<button class="stat" data-a="m-ext" aria-label="Nebenstellen öffnen"><span class="dot ${busy ? "call" : "ok"}"></span>${busy ? "Gespräch läuft" : "Alles bereit"} · ${sub}</button>`;
+  }
+  /* Laufende Gespräche an den Telefonen im Haus */
+  _renderLive() {
+    const box = this.shadowRoot.querySelector("#live"), list = this._extensions().filter((e) => e.call || e.state === "in_call");
+    box.innerHTML = this._view === "set" ? "" : list.map((e) => {
+      const who = e.call ? this._partner(e.call) : "";
+      return `<div class="live"><span class="dot call"></span><button class="t" ${e.call ? `data-a="showcall" data-v="${esc(e.num)}"` : "disabled style=\"opacity:1\""}><b>${esc(who || "Gespräch")}</b><small>${esc(this._extTitle(e.num))} · <span data-live="${esc(e.num)}">${esc(this._liveWord(e))}</span></small></button><button class="cb" style="color:var(--bad);margin:0" data-a="hangup" data-v="${esc(e.num)}" aria-label="Auflegen">${ic("mdi:phone-hangup")}</button></div>`;
+    }).join("");
+    const run = list.some((e) => e.call && e.call.phase === "verbunden");
+    if (run && !this._liveTick) this._liveTick = setInterval(() => {
+      const ex = this._extensions(); this.shadowRoot.querySelectorAll("[data-live]").forEach((n) => { const e = ex.find((x) => x.num === n.dataset.live); if (e) n.textContent = this._liveWord(e); });
+    }, 1000);
+    if (!run && this._liveTick) { clearInterval(this._liveTick); this._liveTick = null; }
+  }
+  _extTitle(num) { const e = this._extensions().find((x) => x.num === String(num)); return e && e.label ? `${e.label} (${e.num})` : `Nebenstelle ${num}`; }
+  _partner(call) { return call.name || this._extName(call.nummer) || call.nummer || "Unbekannt"; }
+  _since(call) { return clock((Date.now() - new Date(call.seit).getTime()) / 1000); }
+  _liveWord(e) {
+    const c = e.call; if (!c) return "im Gespräch";
+    return c.phase === "verbunden" ? this._since(c) : c.phase === "waehlt" ? "wählt" : c.richtung === "ausgehend" ? "klingelt, bitte abnehmen" : "klingelt";
   }
 
-  _missed() { return this._attr("call_log", "anrufe").filter((c) => c.richtung === "verpasst"); }
-  _msgList() { return this._attr("voicemail_messages", "nachrichten"); }
-
-  _home() {
-    const ex = this._extensions(), down = this._down_;
-    const missed = this._missed().length, msgs = this._msgList().length;
-    let h = this._sosWarn(true) + `<div class="tiles">
-<button class="tile ${missed ? "hot" : ""}" style="--c:var(--bad)" data-a="goto" data-v="calls|missed"><ha-icon icon="mdi:phone-missed"></ha-icon><b>${missed}</b><small>${missed === 1 ? "Verpasster Anruf" : "Verpasste Anrufe"}</small></button>
-<button class="tile ${msgs ? "hot" : ""}" style="--c:var(--warn)" data-a="goto" data-v="msgs"><ha-icon icon="mdi:voicemail"></ha-icon><b>${msgs}</b><small>${msgs === 1 ? "Nachricht" : "Nachrichten"} auf dem Anrufbeantworter</small></button></div>`;
-    h += `<div><h3><ha-icon icon="mdi:phone-classic"></ha-icon>Nebenstellen</h3><div class="sec">`;
-    if (!ex.length) h += `<div class="empty">Noch keine Nebenstellen.</div>`;
-    for (const e of ex) {
-      const unreach = e.state === "unavailable" || e.state === "unknown";
-      const cls = e.state === "idle" ? "ok" : e.state === "in_call" ? "call" : "bad";
-      const offline = down || e.state === "offline" || unreach;
-      h += `<div class="row ext"><span class="dot ${cls}"></span><div class="t"><b>${esc(e.num)}</b> ${esc(e.label)}<small>${STATE_WORD[e.state] || esc(e.state)}</small></div>
-<div class="acts">${e.state === "in_call" ? `<button class="sm red solid-danger" data-a="hangup" data-v="${esc(e.num)}">Auflegen</button>` : ""}
-<button class="sm ghost" data-a="dial" data-v="${esc(e.num)}" ${offline ? "disabled" : ""}>Von hier wählen</button>
-${e.dnd ? `<label class="dnd">Nicht stören <span class="sw ${down ? "dis" : ""}"><input type="checkbox" data-a="toggle" data-id="${e.dnd}" ${this._st(e.dnd)?.state === "on" ? "checked" : ""} ${down ? "disabled" : ""}><i></i></span></label>` : ""}</div></div>`;
-    }
-    h += `</div><div class="empty" style="padding:6px 2px 0">„Von hier wählen“ ruft ein Ziel von dieser Nebenstelle aus an. Nicht stören: Die Nebenstelle klingelt bei Anrufen von außen nicht.</div></div>`;
-    h += `<div class="btns"><button data-a="dial" ${down ? "disabled" : ""}>Anrufen</button><button class="ghost" data-a="announce" ${down ? "disabled" : ""}>Ansage sprechen</button></div>
-<div class="empty" style="padding:0 2px">Durchsage mit eigener Stimme: am Telefon *80 wählen.</div>`;
-    return h;
-  }
-
-  _fmtTime(ts) {
-    try { return new Date(ts).toLocaleTimeString("de", { hour: "2-digit", minute: "2-digit" }); } catch { return ts; }
-  }
-  _dayLabel(d) {
+  /* ---------- Start: Anrufliste ---------- */
+  _fmtTime(ts) { const d = new Date(ts); return isNaN(d) ? "" : d.toLocaleTimeString("de", { hour: "2-digit", minute: "2-digit" }); }
+  _day(d) {
     const t = new Date(), y = new Date(); y.setDate(t.getDate() - 1);
-    if (dayKey(d) === dayKey(t)) return "Heute";
-    if (dayKey(d) === dayKey(y)) return "Gestern";
-    return d.toLocaleDateString("de", { weekday: "short", day: "2-digit", month: "2-digit" });
+    return dayKey(d) === dayKey(t) ? "Heute" : dayKey(d) === dayKey(y) ? "Gestern" : "Älter";
   }
-
-  _calls() {
-    const all = this._attr("call_log", "anrufe").map((c) => ({ ...c, _d: new Date(c.zeit) }));
-    all.sort((a, b) => b._d - a._d);
-    const missedN = all.filter((c) => c.richtung === "verpasst").length;
-    const list = this._filter === "missed" ? all.filter((c) => c.richtung === "verpasst") : all;
-    // nach Tagen gliedern, direkt aufeinanderfolgende gleiche Anrufe zusammenfassen
-    const days = [];
-    for (const c of list) {
-      const k = isNaN(c._d) ? "?" : dayKey(c._d);
-      let day = days[days.length - 1];
-      if (!day || day.k !== k) { day = { k, label: isNaN(c._d) ? "" : this._dayLabel(c._d), items: [] }; days.push(day); }
-      const last = day.items[day.items.length - 1];
-      if (last && last.richtung === c.richtung && (last.nummer || "") === (c.nummer || "") && (last.name || "") === (c.name || "")) { last.n++; last.times.push(c.zeit); }
-      else day.items.push({ ...c, n: 1, times: [c.zeit] });
-    }
-    let h = `<div><div class="chipsel" style="margin-bottom:10px"><button class="ghost ${this._filter === "all" ? "on" : ""}" data-a="filter" data-v="all">Alle</button><button class="ghost ${this._filter === "missed" ? "on" : ""}" data-a="filter" data-v="missed">Verpasst${missedN ? " · " + missedN : ""}</button></div>`;
-    h += `<h3><ha-icon icon="mdi:phone-log"></ha-icon>Letzte Anrufe</h3><div class="sec">`;
-    const flat = days.reduce((n, d) => n + d.items.length, 0);
-    if (!flat) h += `<div class="empty">${this._filter === "missed" ? "Keine verpassten Anrufe." : "Noch keine Anrufe."}</div>`;
-    let shown = 0, more = false;
-    this._rows = [];
-    for (const d of days) {
-      if (shown >= this._lim) { more = true; break; }
-      h += `<div class="day">${esc(d.label)}</div>`;
-      for (const c of d.items) {
-        if (shown >= this._lim) { more = true; break; }
-        shown++;
-        const known = hasNumber(c.nummer);
-        const [ic, col] = DIR[c.richtung] || ["mdi:phone", "var(--mt)"];
-        const title = c.name || (known ? c.nummer : "Unbekannt");
-        const dur = c.dauer ? ` · ${Math.floor(c.dauer / 60)}:${String(c.dauer % 60).padStart(2, "0")}` : "";
-        const sub = `${c.n > 1 ? "zuletzt " : ""}${esc(this._fmtTime(c.zeit))}${c.name && known ? " · " + esc(c.nummer) : ""}${c.nebenstelle ? " · NSt " + esc(c.nebenstelle) : ""}${c.n > 1 ? "" : dur}`;
-        h += `<div class="row tap" data-a="callmenu" data-v="${this._rows.push(c) - 1}"><ha-icon icon="${ic}" style="color:${col}"></ha-icon><div class="t"><b>${esc(title)}${c.n > 1 ? ` · ${c.n}×` : ""}</b><small>${sub}</small></div></div>`;
-      }
-    }
-    h += `</div>`;
-    if (all.length) h += `<div class="btns" style="margin-top:8px">${more ? `<button class="ghost" data-a="more">Mehr anzeigen</button>` : ""}<button class="ghost danger" data-a="clearlog">Anrufe löschen</button></div>`;
-    h += `${flat ? `<div class="empty" style="padding:6px 2px 0">Anruf antippen: zurückrufen, Kontakt speichern, sperren oder löschen.</div>` : ""}</div>`;
-    const book = this._attr("phonebook", "eintraege");
-    h += `<div><h3 class="fold ${this._open.book ? "open" : ""}" data-a="fold" data-v="book"><ha-icon icon="mdi:book-account"></ha-icon>Telefonbuch<span class="n">${book.length}</span><ha-icon class="chev" icon="mdi:chevron-down"></ha-icon></h3>`;
-    if (this._open.book) {
-      h += `<div class="sec" style="margin-top:8px">`;
-      if (!book.length) h += `<div class="empty">Noch keine Kontakte.</div>`;
-      for (const k of book) h += `<div class="row"><div class="t"><b>${esc(k.name)}</b><small>${esc(k.nummer)}</small></div><button class="sm ghost" data-a="delcontact" data-v="${esc(k.nummer)}" data-n="${esc(k.name)}">Löschen</button></div>`;
-      h += `<div class="btns"><button class="ghost" data-a="addcontact">Kontakt speichern</button></div></div>`;
-    }
-    h += `</div>`;
-    const bl = this._attr("blocklist", "nummern");
-    h += `<div><h3 class="fold ${this._open.bl ? "open" : ""}" data-a="fold" data-v="bl"><ha-icon icon="mdi:phone-cancel"></ha-icon>Sperrliste<span class="n">${bl.length}</span><ha-icon class="chev" icon="mdi:chevron-down"></ha-icon></h3>`;
-    if (this._open.bl) {
-      h += `<div class="sec" style="margin-top:8px">`;
-      if (!bl.length) h += `<div class="empty">Keine gesperrten Nummern.</div>`;
-      for (const b of bl) h += `<div class="row"><div class="t"><b>${esc(b.nummer)}</b>${b.name ? `<small>${esc(b.name)}</small>` : ""}</div><button class="sm ghost" data-a="unblock" data-v="${esc(b.nummer)}">Freigeben</button></div>`;
-      h += `<div class="btns"><button class="ghost" data-a="block">Nummer sperren</button></div></div>`;
-    }
-    return h + `</div>`;
+  _when(ts, long) {
+    const d = new Date(ts); if (isNaN(d)) return "";
+    const day = this._day(d);
+    return (day === "Älter" ? d.toLocaleDateString("de", { weekday: "short", day: "2-digit", month: "2-digit" }) + ", " : long ? day + ", " : "") + this._fmtTime(ts);
   }
-
-  _msgs() {
-    const list = this._msgList();
-    let h = `<div class="sec">${this._sw(this._one("voicemail"), "Anrufbeantworter", "Nimmt nach der Wartezeit ab")}${this._num("voicemail_after", "Wartezeit")}</div>`;
-    h += `<div><h3><ha-icon icon="mdi:message-voice"></ha-icon>Nachrichten</h3><div class="sec">`;
-    if (!list.length) h += `<div class="empty">Keine Nachrichten.</div>`;
-    list.slice(0, 20).forEach((m) => {
-      const playing = this._aud && this._aud.dataset.id === m.id;
-      h += `<div class="row" style="flex-wrap:wrap"><div class="t"><b>${esc(m.name || (hasNumber(m.nummer) ? m.nummer : "Unbekannt"))}</b><small>${esc(this._dayLabel(new Date(m.zeit)))}, ${esc(this._fmtTime(m.zeit))} · ${esc(m.sekunden)} s</small></div>
-<button class="sm" data-a="play" data-v="${esc(m.id)}">${playing ? "Läuft" : "Abspielen"}</button>
-<button class="sm ghost" data-a="delmsg" data-v="${esc(m.id)}">Löschen</button>
-${playing ? `<div data-audio="${esc(m.id)}" style="width:100%"></div>` : ""}</div>`;
-    });
-    h += `</div>${list.length ? `<div class="btns" style="margin-top:8px"><button class="ghost danger" data-a="delall">Alle löschen</button></div>` : ""}</div>`;
-    const g = this._one("voicemail_greeting"), gs = this._st(g);
-    h += `<div><h3><ha-icon icon="mdi:account-voice"></ha-icon>Ansage</h3><div class="sec">`;
-    if (gs) h += `<div class="row"><div class="t"><b>Ansage</b></div><select data-a="select" data-id="${g}">${(gs.attributes.options || []).map((o) => `<option value="${o}" ${o === gs.state ? "selected" : ""}>${o === "own" ? "Eigene Aufnahme" : "Standardansage"}</option>`).join("")}</select></div>`;
-    h += this._field("voicemail_text", "Text der Standardansage", { area: true });
-    h += `</div><div class="empty" style="padding:6px 2px 0">Eigene Ansage: am Telefon *99 wählen, nach dem Ton sprechen, mit *98 anhören.</div></div>`;
+  _ns(x) { return !x ? "" : this._phone && this._phone.ext === String(x) ? "Browser" : /^\d+$/.test(x) ? `Nebenstelle ${x}` : String(x); }
+  /* Anrufe nach Tagen, dieselbe Nummer hintereinander zusammengefasst */
+  _groups(filter) {
+    const all = this._attr("call_log", "anrufe").filter((c) => !filter || c.richtung === filter).slice().sort((a, b) => new Date(b.zeit) - new Date(a.zeit));
+    const groups = [];
+    for (const c of all) {
+      const day = this._day(new Date(c.zeit));
+      let g = groups[groups.length - 1];
+      if (!g || g.day !== day) groups.push(g = { day, items: [] });
+      const last = g.items[g.items.length - 1];
+      if (last && (plain(last.nummer) || last.nummer || "") === (plain(c.nummer) || c.nummer || "")) last.all.push(c); else g.items.push({ ...c, all: [c] });
+    }
+    return groups;
+  }
+  _callRow(c, long) {
+    const known = hasNumber(c.nummer), name = c.name || (known ? this._nameFor(c.nummer) : ""), title = name || (known ? c.nummer : "Unbekannt");
+    const [icon, word] = DIR[c.richtung] || ["mdi:phone", ""], key = "c" + c.zeit + (c.nummer || ""), open = this._row === key;
+    this._rows[key] = { ...c, name, known };
+    return `<div class="row s ${c.richtung === "verpasst" ? "mis" : ""}"><div class="rh"><button class="rm" data-a="row" data-v="${esc(key)}" aria-expanded="${open}">${avatar(name)}<span class="t"><b>${esc(title)}${c.all.length > 1 ? ` (${c.all.length})` : ""}</b><small><ha-icon icon="${icon}" title="${word}"></ha-icon>${esc([this._when(c.zeit, long), this._ns(c.nebenstelle)].filter(Boolean).join(" · "))}</small></span></button>${known ? this._callBtn(c.nummer, title) : ""}</div>${open ? this._callMore(key) : ""}</div>`;
+  }
+  _callBtn(number, title, off) { return `<button class="cb" data-a="call" data-v="${esc(number)}" aria-label="${esc(title)} anrufen" ${off || this._down_ ? "disabled" : ""}>${ic("mdi:phone")}</button>`; }
+  _callMore(key) {
+    const c = this._rows[key], ext = c.richtung === "intern", inBook = c.known && this._book().some((k) => plain(k.nummer) === plain(c.nummer)), blocked = c.known && this._isBlocked(c.nummer);
+    const dur = (x) => (x.dauer ? `${clock(x.dauer)} min` : x.richtung === "verpasst" ? "verpasst" : "nicht verbunden");
+    const lines = c.all.length > 1
+      ? c.all.slice(0, 6).map((x) => `${ic((DIR[x.richtung] || ["mdi:phone"])[0])}${esc(this._when(x.zeit, true))} · ${dur(x)}`).join("<br>") + (c.all.length > 6 ? `<br>und ${c.all.length - 6} weitere` : "")
+      : `${esc((DIR[c.richtung] || ["", ""])[1])} · Dauer: ${dur(c)}`;
+    const b = (a, i, t, cls = "", off = "") => `<button class="${cls}" data-a="${a}" data-v="${esc(key)}" ${off}>${ic(i)}${t}</button>`;
+    return `<div class="more"><p>${c.known ? esc(ext ? `Nebenstelle ${c.nummer}` : c.nummer) + "<br>" : "Ohne Rufnummer, daher kein Rückruf möglich.<br>"}${lines}</p><div class="ac">${c.known ? b("r-call", "mdi:phone", "Anrufen", "go", this._down_ ? "disabled" : "") + (ext ? "" : b("r-save", inBook ? "mdi:account-edit" : "mdi:account-plus", "Kontakt") + b(blocked ? "r-free" : "r-block", blocked ? "mdi:phone-check" : "mdi:phone-cancel", blocked ? "Freigeben" : "Sperren")) : ""}${b("r-del", "mdi:delete-outline", "Löschen", "del")}</div></div>`;
+  }
+  _start() {
+    const missed = this._missed().length, groups = this._groups(this._filter);
+    this._rows = {};
+    let h = this._sosWarn(true) + this._status() + `<div class="chips" role="group" aria-label="Anrufe filtern">${FILTERS.map(([k, n]) => `<button class="chip ${k === this._filter ? "on" : "s"}" aria-pressed="${k === this._filter}" data-a="filter" data-v="${k}">${n}${k === "verpasst" && missed ? ` ${missed}` : ""}</button>`).join("")}</div>`;
+    let left = this._lim, more = false, i = 0;
+    const icon = { Heute: "mdi:calendar-today", Gestern: "mdi:calendar-arrow-left", "Älter": "mdi:calendar-clock" };
+    for (const g of groups) {
+      if (left <= 0) { more = true; break; }
+      if (g.items.length > left) more = true;
+      h += `<h3 class="${i++ ? "" : "f"}">${ic(icon[g.day])}${g.day}</h3><div class="lst">${g.items.slice(0, left).map((c) => this._callRow(c)).join("")}</div>`;
+      left -= g.items.length;
+    }
+    if (!groups.length) h += `<div class="none s" style="margin-top:8px">${ic("mdi:phone-log")}<b>${this._filter ? "Hier ist nichts" : "Noch keine Anrufe"}</b>${this._filter ? "Es gibt keine Anrufe dieser Art." : "Deine Anrufe erscheinen hier von selbst."}</div>`;
+    if (more) h += `<button class="gb w" style="margin-top:10px" data-a="more">Mehr anzeigen</button>`;
     return h;
   }
 
-  _settings() {
-    const s = (k, l, sub) => this._sw(this._one(k), l, sub);
+  /* ---------- Suche ---------- */
+  _results() {
+    const q = fold(this._q.trim()), d = this._q.replace(/\D/g, ""), nq = plain(this._q) || d;
+    const hit = (name, nr) => (q && fold(name).includes(q)) || (nq && !/[a-z]/.test(q) && (plain(nr).includes(nq) || String(nr).replace(/\D/g, "").includes(d)));
+    const people = this._book().filter((k) => hit(k.name, k.nummer)), exts = this._extensions().filter((e) => hit(e.label, e.num));
+    this._rows = {};
+    const calls = this._groups("").flatMap((g) => g.items).filter((c) => hit(c.name || this._nameFor(c.nummer), c.nummer || "")).slice(0, 20);
+    if (!people.length && !exts.length && !calls.length) return `<div class="none s">${ic("mdi:magnify")}<b>Nichts gefunden</b>Kein Kontakt und kein Anruf passt dazu.</div>`;
+    return (people.length || exts.length ? `<h3 class="f">${ic("mdi:account-multiple")}Kontakte</h3><div class="lst">${people.map((k) => this._conRow(k)).join("")}${exts.map((e) => this._extRow(e)).join("")}</div>` : "") + (calls.length ? `<h3>${ic("mdi:phone-log")}Anrufe</h3><div class="lst">${calls.map((c) => this._callRow(c, true)).join("")}</div>` : "");
+  }
+
+  /* ---------- Wähltasten ---------- */
+  _phoneLine() {
+    const p = this._phone;
+    if (!this._secure()) return "öffnet den Browser";
+    return p && p.outdated ? "neue Version: Seite neu laden" : !p || p.reg === "connecting" ? "verbindet …" : p.reg === "ready" || !p.ringHere ? "bereit" : "gerade nicht erreichbar";
+  }
+  _canHere() { return this._secure() || !!this._safeUrl(); }
+  /* Gewähltes Telefon; ist es offline, das nächste, das geht */
+  _via() {
+    let v = this._viaSel; if (v === undefined) { try { v = localStorage.getItem(VIA_KEY); } catch {} this._viaSel = v = v || ""; }
+    const up = this._extensions().filter((e) => e.state === "idle" || e.state === "in_call");
+    if (v === HERE && this._canHere()) return HERE;
+    if (up.some((e) => e.num === v)) return v;
+    return this._canHere() ? HERE : up[0] ? up[0].num : "";
+  }
+  _dial() {
+    const via = this._via(), ex = this._extensions();
+    const opt = (v, t, s, off) => `<button class="${v === via ? "on" : "s"}" data-a="via" data-v="${esc(v)}" aria-pressed="${v === via}" ${off ? "disabled" : ""}>${esc(t)}<small>${esc(s)}</small></button>`;
+    return `${this._down_ ? this._status() : ""}<div class="numrow"><span></span><input id="pnum" type="tel" inputmode="none" autocomplete="off" placeholder="Nummer eingeben" aria-label="Rufnummer" value="${esc(this._num)}"><button id="pdel" data-a="back1" data-long="clear" aria-label="Letzte Ziffer löschen, lange drücken löscht alles" style="visibility:${this._num ? "visible" : "hidden"}">${ic("mdi:backspace-outline")}</button></div>
+<div class="sug" id="sug"></div>${this._keysHtml()}
+<div class="via"><small>Anrufen über<span id="preg">${via === HERE ? this._phoneLine() : ""}</span></small><div>${this._canHere() ? opt(HERE, "Dieses", "Gerät") : ""}${ex.map((e) => { const off = e.state !== "idle" && e.state !== "in_call"; return opt(e.num, e.num, off ? STATE_WORD[e.state] || e.state : e.label || "Telefon", off); }).join("")}</div></div>
+<button class="big go" id="pgo" data-a="dialnow" ${this._down_ || !via ? "disabled" : ""}>${ic("mdi:phone")}Anrufen</button>`;
+  }
+  _keysHtml() { return `<div class="keys">${KEYS.map(([k, l]) => `<button class="s" data-k="${k}" ${k === "0" ? 'data-long="plus"' : ""} aria-label="${{ "*": "Stern", "#": "Raute" }[k] || k}"><b>${k}</b><small>${l}</small></button>`).join("")}</div>`; }
+  _type(k) {
+    const n = this.shadowRoot.querySelector("#pnum"); if (!n) return;
+    const foc = this.shadowRoot.activeElement === n, a = foc ? n.selectionStart : this._num.length, b = foc ? n.selectionEnd : a;
+    this._num = this._num.slice(0, a) + k + this._num.slice(b); this._numChanged(a + 1);
+  }
+  _numChanged(pos) {
+    const n = this.shadowRoot.querySelector("#pnum"); if (!n) return;
+    if (n.value !== this._num) n.value = this._num;
+    if (pos !== undefined && this.shadowRoot.activeElement === n) try { n.setSelectionRange(pos, pos); } catch {}
+    if (this.shadowRoot.activeElement !== n) n.scrollLeft = n.scrollWidth;
+    this.shadowRoot.querySelector("#pdel").style.visibility = this._num ? "visible" : "hidden";
+    this._suggest();
+  }
+  _suggest() {
+    const box = this.shadowRoot.querySelector("#sug"); if (!box) return;
+    const d = this._num.replace(/\D/g, ""), p = plain(this._num) || d;
+    let hit = null;
+    if (d) {
+      const all = this._book().map((k) => ({ n: k.name, r: k.nummer })).concat(this._extensions().map((e) => ({ n: e.label || `Nebenstelle ${e.num}`, r: e.num, int: 1 })));
+      const rank = (k) => { const r = plain(k.r); return r === p ? 0 : r.startsWith(p) ? 1 : !/[*#+]/.test(this._num) && k.n.split(/[\s-]+/).some((w) => t9(w).startsWith(d)) ? 2 : d.length > 2 && r.includes(p) ? 3 : 9; };
+      hit = all.map((k) => ({ ...k, s: rank(k) })).filter((k) => k.s < 9).sort((a, b) => a.s - b.s || a.n.localeCompare(b.n, "de"))[0];
+    }
+    box.innerHTML = hit ? `<div class="row s"><div class="rh"><button class="rm" data-a="take" data-v="${esc(hit.r)}" aria-label="${esc(hit.n)} übernehmen">${avatar(hit.n)}<span class="t"><b>${esc(hit.n)}</b><small>${hit.int ? "Nebenstelle " : ""}${esc(hit.r)}</small></span></button>${this._callBtn(hit.r, hit.n)}</div></div>` : "";
+  }
+
+  /* ---------- Kontakte ---------- */
+  _conRow(k) {
+    const key = "k" + k.nummer, open = this._row === key;
+    this._rows[key] = k;
+    const b = (a, i, t, cls = "", off = "") => `<button class="${cls}" data-a="${a}" data-v="${esc(key)}" ${off}>${ic(i)}${t}</button>`;
+    return `<div class="row s"><div class="rh"><button class="rm" data-a="row" data-v="${esc(key)}" aria-expanded="${open}">${avatar(k.name)}<span class="t"><b>${esc(k.name)}</b><small>${esc(k.nummer)}</small></span></button>${this._callBtn(k.nummer, k.name)}</div>${open ? `<div class="more"><div class="ac">${b("r-call", "mdi:phone", "Anrufen", "go", this._down_ ? "disabled" : "")}${b("k-edit", "mdi:pencil", "Bearbeiten")}${b("k-del", "mdi:delete-outline", "Löschen", "del")}</div></div>` : ""}</div>`;
+  }
+  _extRow(e) {
+    const off = e.state !== "idle";
+    return `<div class="row s"><div class="rh"><div class="rm">${avatar(e.label)}<span class="t"><b>${esc(e.label || `Nebenstelle ${e.num}`)}</b><small>Nebenstelle ${esc(e.num)} · ${STATE_WORD[e.state] || esc(e.state)}</small></span></div>${this._callBtn(e.num, e.label || e.num, off)}</div></div>`;
+  }
+  _cons() {
+    this._rows = {};
+    let h = `<button class="pri" data-a="addcontact">${ic("mdi:account-plus")}Kontakt erstellen</button>`, letter = "";
+    const book = this._book().slice().sort((a, b) => a.name.localeCompare(b.name, "de", { sensitivity: "base" }));
+    for (const k of book) {
+      const m = fold(k.name)[0] || "#", l = /[a-z]/.test(m) ? m.toUpperCase() : "#";
+      if (l !== letter) { h += `${letter ? "</div>" : ""}<div class="let">${l}</div><div class="lst">`; letter = l; }
+      h += this._conRow(k);
+    }
+    if (letter) h += "</div>"; else h += `<div class="none s" style="margin-top:12px">${ic("mdi:account-multiple")}<b>Noch keine Kontakte</b>Lege den ersten Kontakt an, dann zeigt die Anrufliste seinen Namen.</div>`;
     const ex = this._extensions();
-    let h = `${this._one("push") ? `<div><h3><ha-icon icon="mdi:cellphone-message"></ha-icon>Unterwegs annehmen</h3><div class="sec">${s("push", "Anrufe per Benachrichtigung", "Antippen öffnet den Hörer im Browser")}</div></div>` : ""}<div><h3><ha-icon icon="mdi:phone-forward"></ha-icon>Rufumleitung</h3><div class="sec">${s("forward", "Rufumleitung", "Wenn niemand abnimmt")}${this._field("forward_number", "Zielnummer", { type: "tel" })}${this._num("forward_after", "Wartezeit")}</div></div>
-<div><h3><ha-icon icon="mdi:phone-dial"></ha-icon>Fernwahl</h3><div class="sec">${s("dial", "Fernwahl", "Von erlaubten Handynummern per PIN")}${this._field("dial_numbers", "Erlaubte Nummern", { area: true })}${this._field("dial_pin", "PIN ändern", { type: "password" })}</div></div>
-<div><h3><ha-icon icon="mdi:shield-lock-outline"></ha-icon>Sperren</h3><div class="sec">${this._sosWarn(false)}${s("allow_international", "Ausland erlauben")}${s("allow_premium", "Teure Nummern erlauben", "0900, 0137, 0190, 118")}${s("allow_emergency", "Notruf 110/112 erlauben")}</div></div>
-<div><h3><ha-icon icon="mdi:phone-hangup"></ha-icon>Absender</h3><div class="sec">${s("hide_number", "Rufnummer unterdrücken", "Ausgehende Anrufe ohne Absendernummer")}</div></div>
-<div><h3><ha-icon icon="mdi:phone-settings"></ha-icon>Nebenstellen verwalten</h3><div class="sec">`;
-    const qr = this._st(this._one("setup_qr"));
-    if (qr && qr.attributes.nebenstelle && qr.attributes.entity_picture) {
-      h += `<div class="qr"><b>QR-Code für Nebenstelle ${esc(qr.attributes.nebenstelle)}</b><br><img src="${esc(this._hass.hassUrl(qr.attributes.entity_picture))}"><br>
-<small>In Linphone: Fernkonfiguration abrufen, QR-Code scannen. Gilt nur einmal.</small><br><button class="sm ghost" data-a="clearqr" style="margin-top:8px">Ausblenden</button></div>`;
-    }
-    for (const e of ex) if (e.qr) h += `<div class="row"><div class="t"><b>${esc(e.num)}</b> ${esc(e.label)}<small>Handy per QR-Code einrichten</small></div><button class="sm ghost" data-a="qr" data-v="${esc(e.num)}" ${this._down_ ? "disabled" : ""}>QR-Code</button></div>`;
-    h += `<div class="btns"><button class="ghost" data-a="addext" ${this._down_ ? "disabled" : ""}>Nebenstelle anlegen</button><button class="ghost danger" data-a="delext" ${this._down_ ? "disabled" : ""}>Nebenstelle löschen</button></div></div></div>
-${this._secure() ? `<div class="sec"><h3><ha-icon icon="mdi:cellphone-sound"></ha-icon>Dieses Gerät</h3><div class="row"><div class="t"><b>Anrufe hier annehmen</b><small style="white-space:normal">Klingelt im Browser, solange diese Seite offen ist</small></div><label class="sw"><input type="checkbox" data-a="ringhere" ${this._ringHere() ? "checked" : ""}><i></i></label></div></div>` : ""}
-<div class="btns"><button class="ghost" data-a="nav" data-v="/config/integrations/integration/sip_homepbx">Einrichten (Anschluss, Meldungen)</button><button class="ghost" data-a="nav" data-v="/config/app/7345af7c_sip_homepbx/logs">SIP-Protokoll</button><button class="ghost" data-a="mictest">Mikrofon testen</button></div>`;
+    return h + (ex.length ? `<h3>${ic("mdi:phone-classic")}Im Haus</h3><div class="lst">${ex.map((e) => this._extRow(e)).join("")}</div>` : "");
+  }
+  _editContact(name = "", number = "", old = "") {
+    this._dialog(old ? "Kontakt bearbeiten" : "Kontakt speichern", [{ label: "Name", value: name, req: 1 }, { label: "Rufnummer", type: "tel", value: number, req: 1 }], "Speichern", async ([n, r]) => {
+      if (!(await this._svc("phonebook_set", { name: n, number: r }))) return false;
+      // Neue Nummer: den alten Eintrag erst entfernen, wenn der neue gespeichert ist
+      if (old && plain(old) !== plain(r)) await this._svc("phonebook_remove", { name_or_number: old });
+      return true;
+    }, { busy: "Wird gespeichert …" });
+  }
+
+  /* ---------- Anrufbeantworter ---------- */
+  _msgs() {
+    const list = this._msgList(), on = this._val("voicemail") === "on", after = this._val("voicemail_after");
+    let h = this._sw(this._one("voicemail"), "Anrufbeantworter", on ? `Nimmt nach ${after || "der eingestellten Zahl"} Sekunden ab` : "Ist ausgeschaltet");
+    h += `<h3>${ic("mdi:message-text")}Nachrichten</h3>`;
+    if (!list.length) return h + `<div class="none s">${ic("mdi:voicemail")}<b>Keine Nachrichten</b>${on ? "Hier erscheinen Nachrichten, die Anrufer hinterlassen." : "Schalte den Anrufbeantworter ein, damit Anrufer dir etwas aufsprechen können."}</div>`;
+    h += `<div class="lst">${list.slice(0, 30).map((m) => {
+      const known = hasNumber(m.nummer), title = m.name || (known ? this._nameFor(m.nummer) || m.nummer : "Unbekannt"), a = this._aud && this._aud.dataset.id === m.id ? this._aud : null;
+      return `<div class="vm s"><div class="vh">${avatar(m.name || (known ? this._nameFor(m.nummer) : ""))}<span class="t"><b>${esc(title)}</b><small>${esc(this._when(m.zeit, true))}${known && title !== m.nummer ? ` · ${esc(m.nummer)}` : ""}</small></span></div>
+<div class="pl" data-msg="${esc(m.id)}" data-len="${Number(m.sekunden) || 0}"><button class="pb" data-a="play" data-v="${esc(m.id)}" aria-label="${a && !a.paused ? "Pause" : "Abspielen"}">${ic(a && !a.paused ? "mdi:pause" : "mdi:play")}</button><input type="range" min="0" max="1000" step="1" value="0" data-a="seek" aria-label="Position" ${a ? "" : "disabled"}><span>${clock(m.sekunden)}</span></div>
+<div class="two">${known ? `<button class="gb" data-a="call" data-v="${esc(m.nummer)}" ${this._down_ ? "disabled" : ""}>${ic("mdi:phone", "color:var(--ok)")}Zurückrufen</button>` : ""}<button class="gb del" data-a="delmsg" data-v="${esc(m.id)}">${ic("mdi:delete-outline")}Löschen</button></div></div>`;
+    }).join("")}</div>${list.length > 1 ? `<button class="gb dl" style="margin-top:12px" data-a="delall">${ic("mdi:delete-sweep-outline")}Alle löschen</button>` : ""}`;
+    setTimeout(() => this._progress(), 0);
     return h;
+  }
+  /* Nur die Anzeige des Spielers nachziehen, die Wiedergabe selbst läuft davon unabhängig */
+  _progress() {
+    const a = this._aud; if (!a) return;
+    const row = [...this.shadowRoot.querySelectorAll("[data-msg]")].find((x) => x.dataset.msg === a.dataset.id); if (!row) return;
+    const len = isFinite(a.duration) && a.duration > 0 ? a.duration : Number(row.dataset.len) || 0, bar = row.querySelector("input"), btn = row.querySelector(".pb"), pct = len ? Math.min(100, (a.currentTime / len) * 100) : 0;
+    bar.disabled = false; if (!this._drag) { bar.value = pct * 10; bar.style.setProperty("--p", pct + "%"); }
+    row.querySelector("span").textContent = `${clock(a.currentTime)} / ${clock(Math.round(len))}`;
+    const want = a.paused ? "mdi:play" : "mdi:pause", i = btn.querySelector("ha-icon");
+    if (i.getAttribute("icon") !== want) { i.setAttribute("icon", want); i.icon = want; btn.setAttribute("aria-label", a.paused ? "Abspielen" : "Pause"); }
+  }
+
+  /* ---------- Einstellungen ---------- */
+  _settings() {
+    const s = (k, l, sub) => this._sw(this._one(k), l, sub), off = this._down_ ? "disabled" : "";
+    const sec = (id, icon, title, html) => (html ? `<h3 id="${id}">${ic(icon)}${title}</h3>${html}` : ""), lst = (x) => (x ? `<div class="lst">${x}</div>` : "");
+    const qr = this._st(this._one("setup_qr"));
+    let ext = "";
+    if (qr && qr.attributes.nebenstelle && qr.attributes.entity_picture) ext += `<div class="qr s" id="qrbox"><b>QR-Code für Nebenstelle ${esc(qr.attributes.nebenstelle)}</b><br><img alt="QR-Code" src="${esc(this._hass.hassUrl(qr.attributes.entity_picture))}"><br><small>In Linphone: Fernkonfiguration abrufen, QR-Code scannen. Gilt nur einmal.</small><br><button class="gb" data-a="clearqr" style="margin-top:8px">Ausblenden</button></div>`;
+    ext += lst(this._extensions().map((e) => `<div class="ext s"><div class="exh"><span class="dot ${this._down_ ? "" : e.state === "idle" ? "ok" : e.state === "in_call" ? "call" : ""}"></span><div class="t"><b>${esc(e.num)}${e.label ? ` · ${esc(e.label)}` : ""}</b><small>${STATE_WORD[e.state] || esc(e.state)}</small></div>${e.qr ? `<button class="gb" data-a="qr" data-v="${esc(e.num)}" ${off}>${ic("mdi:qrcode")}QR-Code</button>` : ""}</div>${e.dnd ? `<label class="exb ${this._down_ ? "dis" : ""}"><span>Nicht stören</span><span class="sw"><input type="checkbox" role="switch" aria-label="Nicht stören für ${esc(e.num)}" data-a="toggle" data-id="${e.dnd}" ${this._st(e.dnd)?.state === "on" ? "checked" : ""} ${off}><i></i></span></label>` : ""}</div>`).join("")) || `<div class="empty">Noch keine Nebenstellen.</div>`;
+    ext += `<div class="btns" style="margin-top:10px"><button class="pri" data-a="addext" ${off}>${ic("mdi:plus")}Anlegen</button><button class="gb dl" data-a="delext" ${off || (this._extensions().length ? "" : "disabled")}>${ic("mdi:delete-outline")}Nebenstelle löschen …</button></div><p class="note">Nicht stören: Das Telefon klingelt bei Anrufen von außen nicht. Durchsage mit eigener Stimme: am Telefon *80 wählen.</p>`;
+    const g = this._one("voicemail_greeting"), gs = this._st(g), nums = this._val("dial_numbers").split(/[,;\n]+/).filter(hasNumber).length, bl = this._attr("blocklist", "nummern");
+    return sec("s-ext", "mdi:phone-classic", "Nebenstellen", ext)
+      + sec("s-fwd", "mdi:phone-forward", "Rufumleitung", lst(s("forward", "Rufumleitung", "Wenn niemand abnimmt") + this._tel("forward_number", "Zielnummer") + this._secs("forward_after", "Wartezeit")))
+      + sec("s-ab", "mdi:voicemail", "Anrufbeantworter", lst(s("voicemail", "Anrufbeantworter", "Nimmt nach der Wartezeit ab") + this._secs("voicemail_after", "Wartezeit") + (gs ? `<label class="set s"><span class="t"><b>Ansage</b></span><select class="f" data-a="select" data-id="${g}">${(gs.attributes.options || []).map((o) => `<option value="${esc(o)}" ${o === gs.state ? "selected" : ""}>${o === "own" ? "Eigene Aufnahme" : "Standardansage"}</option>`).join("")}</select></label>` : "") + this._editRow("voicemail_text", "Text der Ansage", "Bearbeiten", "Text der Standardansage")) + `<p class="note">Eigene Ansage: am Telefon *99 wählen und nach dem Ton sprechen, mit *98 anhören.</p>`)
+      + sec("s-dial", "mdi:phone-dial", "Fernwahl", lst(s("dial", "Fernwahl", "Von erlaubten Handynummern per PIN") + this._editRow("dial_numbers", "Erlaubte Nummern", nums ? `${nums} ${nums === 1 ? "Nummer" : "Nummern"}` : "Keine") + this._editRow("dial_pin", "PIN", "Ändern", "PIN ändern")))
+      + sec("s-cost", "mdi:shield-lock-outline", "Anrufe und Kosten", lst(s("hide_number", "Rufnummer unterdrücken", "Ausgehende Anrufe ohne Absendernummer") + s("allow_international", "Ausland erlauben") + s("allow_premium", "Teure Nummern erlauben", "0900, 0137, 0190, 118") + s("allow_emergency", "Notruf 110/112 erlauben") + this._sosWarn(false)))
+      + sec("s-bl", "mdi:phone-cancel", "Sperrliste", (lst(bl.map((b) => `<div class="set s"><div class="t"><b>${esc(b.name || b.nummer)}</b><small>${b.name ? esc(b.nummer) : "gesperrt"}</small></div><button class="gb" data-a="unblock" data-v="${esc(b.nummer)}">Freigeben</button></div>`).join("")) || `<div class="empty">Keine gesperrten Nummern.</div>`) + `<button class="gb" style="margin-top:10px" data-a="block">${ic("mdi:plus")}Nummer sperren</button>`)
+      + sec("s-ans", "mdi:cellphone", "Anrufe annehmen", lst(s("push", "Anrufe per Benachrichtigung", "Antippen öffnet den Hörer im Browser") + (this._secure() ? `<label class="set s"><span class="t"><b>Auf diesem Gerät klingeln</b><small>Im Browser, solange diese Seite offen ist</small></span><span class="sw"><input type="checkbox" role="switch" data-a="ringhere" ${this._ringHere() ? "checked" : ""}><i></i></span></label>` : "")) + `<button class="gb" style="margin-top:10px" data-a="mictest">${ic("mdi:microphone")}Mikrofon testen</button>`)
+      + sec("s-pbx", "mdi:server-network", "Anlage", `<div class="btns"><button class="gb" data-a="nav" data-v="/config/integrations/integration/sip_homepbx">Anschluss und Meldungen einrichten</button><button class="gb" data-a="nav" data-v="/config/app/7345af7c_sip_homepbx/logs">SIP-Protokoll</button></div>`);
+  }
+  _editText(key, title) {
+    const id = this._one(key), st = this._st(id); if (!st) return;
+    const pin = key === "dial_pin";
+    const extra = { dial_pin: "<p>Die neue PIN ersetzt die alte sofort.</p>", dial_numbers: "<p>Mehrere Nummern mit Komma trennen.</p>" }[key] || "";
+    this._dialog(title, [{ label: pin ? "Neue PIN" : "Text", type: pin ? "password" : "area", value: pin ? "" : this._val(key), max: st.attributes.max, req: pin }], "Speichern", async ([v]) => this._svc("set_value", { entity_id: id, value: v }, "text"), { extra, busy: "Wird gespeichert …" });
   }
 
   /* ---------- Aktionen ---------- */
@@ -450,7 +626,7 @@ ${this._secure() ? `<div class="sec"><h3><ha-icon icon="mdi:cellphone-sound"></h
     return new Promise((resolve) => {
       let done = false;
       const fin = (v) => { if (!done) { done = true; resolve(v); } };
-      this._sheet(`<h3>${esc(title)}</h3><p>${esc(text)}</p><div class="btns"><button id="cok" class="${danger ? "solid-danger" : ""}">${esc(okText)}</button><button class="ghost" id="cno">Abbrechen</button></div>`, (dlg, close) => {
+      this._sheet(`<h3>${esc(title)}</h3><p>${esc(text)}</p><div class="btns"><button id="cok" class="${danger ? "solid-danger" : "pri"}">${esc(okText)}</button><button class="ghost" id="cno">Abbrechen</button></div>`, (dlg, close) => {
         dlg.querySelector("#cok").onclick = () => { fin(true); close(); };
         dlg.querySelector("#cno").onclick = () => { fin(false); close(); };
       }, () => fin(false));
@@ -460,11 +636,11 @@ ${this._secure() ? `<div class="sec"><h3><ha-icon icon="mdi:cellphone-sound"></h
   _dialog(title, fields, okText, onOk, { extra = "", busy = "Bitte warten …", contacts = false } = {}) {
     const f = fields.map((x, i) => `<div><label>${esc(x.label)}</label>${
       x.type === "ext" ? `<select class="w" id="f${i}">${this._extOptions(x.value, x.ph)}</select>`
-      : x.type === "area" ? `<textarea class="w" id="f${i}" rows="3"></textarea>`
+      : x.type === "area" ? `<textarea class="w" id="f${i}" rows="4" ${x.max ? `maxlength="${x.max}"` : ""}>${esc(x.value || "")}</textarea>`
       : `<input class="w" id="f${i}" type="${x.type || "text"}" ${x.type === "tel" ? 'inputmode="tel"' : ""} value="${esc(x.value || "")}">`}</div>`).join("");
     const book = contacts ? this._attr("phonebook", "eintraege") : [];
     const pick = book.length ? `<div><label>Aus dem Telefonbuch</label><div class="pick">${book.map((k, i) => `<button class="ghost" data-pick="${i}">${esc(k.name)}</button>`).join("")}</div></div>` : "";
-    this._sheet(`<h3>${esc(title)}</h3>${extra}${f}${pick}<div class="err" id="derr"></div><div class="btns"><button id="dok">${esc(okText)}</button><button class="ghost" id="dno">Abbrechen</button></div>`, (dlg, close) => {
+    this._sheet(`<h3>${esc(title)}</h3>${extra}${f}${pick}<div class="err" id="derr"></div><div class="btns"><button class="pri" id="dok">${esc(okText)}</button><button class="ghost" id="dno">Abbrechen</button></div>`, (dlg, close) => {
       dlg.querySelector("#dno").onclick = close;
       dlg.querySelectorAll("[data-pick]").forEach((b) => b.onclick = () => {
         const k = book[Number(b.dataset.pick)];
@@ -485,35 +661,56 @@ ${this._secure() ? `<div class="sec"><h3><ha-icon icon="mdi:cellphone-sound"></h
     });
   }
 
+
   async _click(e) {
-    const pk = e.target.closest("[data-pick]"); if (pk) return;
+    const k = e.target.closest("#main [data-k]");
+    if (k) { if (this._lpDone) { this._lpDone = false; return; } this._type(k.dataset.k); return; }
     const el = e.target.closest("[data-a]");
-    if (!el || (el.tagName === "INPUT" && el.type !== "button") || el.tagName === "SELECT" || el.tagName === "TEXTAREA" || el.disabled) return;
-    const a = el.dataset.a, v = el.dataset.v;
-    const first = this._extensions().find((x) => x.state === "idle")?.num;
-    const rerender = () => { this._sig = ""; this._render(); };
+    if (!el || /^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName) || el.disabled) return;
+    const a = el.dataset.a, v = el.dataset.v, r = (this._rows || {})[v];
+    const redraw = () => { this._pending = false; this._render(); };
+    if (a.startsWith("m-")) this._menu(false);
     switch (a) {
-      case "tab": this._tab = v; rerender(); break;
-      case "goto": { const [t, f] = v.split("|"); this._tab = t; if (f) { this._filter = f; this._lim = PAGE; } rerender(); break; }
-      case "filter": this._filter = v; this._lim = PAGE; rerender(); break;
-      case "more": this._lim += PAGE; rerender(); break;
-      case "fold": this._open[v] = !this._open[v]; rerender(); break;
+      case "view": this._go(v); break;
+      case "menu": this._menu(!this._menuOpen); break;
+      case "clearq": { const q = this.shadowRoot.querySelector("#q"); q.value = this._q = ""; el.hidden = true; redraw(); q.focus(); break; }
+      case "m-set": this._go("set"); break;
+      case "m-ext": this._go("set", "#s-ext"); break;
+      case "m-bl": this._go("set", "#s-bl"); break;
+      case "m-announce": this._dialog("Ansage sprechen", [{ label: "Text", type: "area", req: 1 }, { label: "Nebenstellen (leer = alle erreichbaren)" }], "Sprechen", ([t, x]) => this._svc("announce", { message: t, extension: x }), { busy: "Wird gesprochen …" }); break;
+      case "m-clearlog": this._clearLog(); break;
+      case "filter": this._filter = v; this._lim = PAGE; this._row = ""; redraw(); { const on = this.shadowRoot.querySelector(".chip.on"); if (on) on.scrollIntoView({ block: "nearest", inline: "nearest" }); } break;
+      case "more": this._lim += PAGE; redraw(); break;
+      case "row": this._row = this._row === v ? "" : v; redraw(); break;
       case "nav": history.pushState(null, "", v); window.dispatchEvent(new CustomEvent("location-changed")); break;
-      case "dial": if (!v) { this._startCall(); break; } this._dialog("Anrufen", [{ label: "Von Nebenstelle", type: "ext", value: v || first, req: 1 }, { label: "Rufnummer", type: "tel", req: 1 }], "Anrufen", ([x, n]) => this._svc("call", { extension: x, number: n }), { busy: "Wird gewählt …", contacts: true }); break;
+      case "call": this._startCall(v); break;
+      case "r-call": if (r) this._startCall(r.nummer); break;
+      case "r-save": if (r) { const old = this._book().find((x) => plain(x.nummer) === plain(r.nummer)); this._editContact(old ? old.name : r.name || "", old ? old.nummer : r.nummer, old ? old.nummer : ""); } break;
+      case "r-block": if (r && (await this._confirm("Nummer sperren?", `Anrufe von ${r.name ? r.name + " (" + r.nummer + ")" : r.nummer} kommen dann nicht mehr durch.`, "Sperren", false))) await this._svc("block_add", { number: r.nummer }); break;
+      case "r-free": if (r) await this._svc("block_remove", { number: r.nummer }); break;
+      case "r-del": if (r && (await this._confirm("Aus der Liste löschen?", r.all.length > 1 ? `${r.all.length} Anrufe werden aus der Anrufliste gelöscht.` : "Der Anruf wird aus der Anrufliste gelöscht.", "Löschen"))) await this._svc("call_log_delete", { time: r.all.map((x) => x.zeit).join(",") }); break;
+      case "back1": {
+        if (this._lpDone) { this._lpDone = false; break; }
+        const n = this.shadowRoot.querySelector("#pnum"), foc = this.shadowRoot.activeElement === n, b = foc ? n.selectionEnd : this._num.length, s = foc ? n.selectionStart : b, from = s < b ? s : Math.max(0, s - 1);
+        this._num = this._num.slice(0, from) + this._num.slice(b); this._numChanged(from); break;
+      }
+      case "take": this._num = v; this._numChanged(); break;
+      case "via": this._viaSel = v; try { localStorage.setItem(VIA_KEY, v); } catch {} redraw(); break;
+      case "dialnow": if (dialable(this._num)) this._startCall(this._num); else this._toast("Bitte eine Nummer eingeben."); break;
+      case "showcall": this._openExt(v); break;
       case "hangup": await this._svc("hangup", { extension: v }); break;
-      case "announce": this._dialog("Ansage sprechen", [{ label: "Text", type: "area", req: 1 }, { label: "Nebenstellen (leer = alle erreichbaren)" }], "Sprechen", ([t, x]) => this._svc("announce", { message: t, extension: x }), { busy: "Wird gesprochen …" }); break;
+      case "addcontact": this._editContact(); break;
+      case "k-edit": if (r) this._editContact(r.name, r.nummer, r.nummer); break;
+      case "k-del": if (r && (await this._confirm("Kontakt löschen?", `${r.name} (${r.nummer}) wird aus dem Telefonbuch entfernt.`, "Löschen"))) await this._svc("phonebook_remove", { name_or_number: r.nummer }); break;
+      case "edit": this._editText(v, el.dataset.n); break;
       case "addext": this._dialog("Nebenstelle anlegen", [{ label: "Nummer (2 bis 6 Ziffern)", type: "tel", req: 1 }, { label: "Bezeichnung (z. B. DECT)" }, { label: "Passwort (mindestens 8 Zeichen)", type: "password", req: 1 }], "Anlegen", ([n, l, p]) => this._svc("add_extension", { number: n, label: l, password: p, show_qr: true }), { busy: "Wird angelegt …", extra: `<p>Die App startet danach neu (ca. 30 Sekunden). Der QR-Code erscheint danach hier.</p>` }); break;
       case "delext": this._dialog("Nebenstelle löschen", [{ label: "Nebenstelle", type: "ext", ph: true, req: 1 }], "Löschen", async ([x]) => {
-          if (!(await this._confirm(`Nebenstelle ${x} löschen?`, "Sie wird endgültig gelöscht, die App startet neu.", "Endgültig löschen"))) return false;
+          if (!(await this._confirm(`Nebenstelle ${this._extTitle(x)} löschen?`, "Das Telefon kann sich danach nicht mehr anmelden. Sie wird endgültig gelöscht, die App startet neu.", "Endgültig löschen"))) return false;
           return this._svc("remove_extension", { extension: x, confirm: true });
         }, { busy: "Wird gelöscht …" }); break;
-      case "qr": await this._svc("create_qr", { extension: v, validity: "10m" }); break;
+      case "qr": if (await this._svc("create_qr", { extension: v, validity: "10m" })) setTimeout(() => { const q = this.shadowRoot.querySelector("#qrbox"); if (q) q.scrollIntoView({ block: "center" }); }, 700); break;
       case "clearqr": await this._svc("clear_qr", {}); break;
       case "mictest": this._micTest(); break;
-      case "clearlog": this._clearLog(); break;
-      case "callmenu": this._callMenu(Number(v)); break;
-      case "addcontact": this._dialog("Kontakt speichern", [{ label: "Name", req: 1 }, { label: "Rufnummer", type: "tel", req: 1 }], "Speichern", ([n, r]) => this._svc("phonebook_set", { name: n, number: r }), { busy: "Wird gespeichert …" }); break;
-      case "delcontact": if (await this._confirm("Kontakt löschen?", `${el.dataset.n} (${v}) wird aus dem Telefonbuch entfernt.`, "Löschen")) await this._svc("phonebook_remove", { name_or_number: v }); break;
       case "block": this._dialog("Nummer sperren", [{ label: "Rufnummer", type: "tel", req: 1 }], "Sperren", ([n]) => this._svc("block_add", { number: n }), { busy: "Wird gesperrt …" }); break;
       case "unblock": await this._svc("block_remove", { number: v }); break;
       case "play": await this._play(v); break;
@@ -521,27 +718,14 @@ ${this._secure() ? `<div class="sec"><h3><ha-icon icon="mdi:cellphone-sound"></h
       case "delall": if (await this._confirm("Alle Nachrichten löschen?", "Alle Aufnahmen werden endgültig gelöscht.", "Alle löschen")) { this._stopAudio(); await this._svc("voicemail_delete", { message: "all", confirm: true }); } break;
     }
   }
-
-  _callMenu(i) {
-    const c = (this._rows || [])[i];
-    if (!c) return;
-    const known = hasNumber(c.nummer), title = c.name || (known ? c.nummer : "Unbekannt");
-    this._sheet(`<h3>${esc(title)}${c.n > 1 ? ` · ${c.n}×` : ""}</h3><p>${known ? esc(c.nummer) : "Ohne Rufnummer, daher kein Rückruf möglich."}</p>
-${known ? `<button id="m1">Zurückrufen</button><button class="ghost" id="m2">Kontakt speichern</button><button class="ghost danger" id="m3">Nummer sperren</button>` : ""}<button class="ghost danger" id="m4">Aus der Liste löschen${c.n > 1 ? ` (${c.n} Anrufe)` : ""}</button><button class="ghost" id="m0">Schließen</button>`, (dlg, close) => {
-      dlg.querySelector("#m0").onclick = close;
-      const once = (id, busy, run) => {
-        const b = dlg.querySelector(id), old = b.textContent;
-        b.onclick = async () => { if (b.disabled) return; b.disabled = true; b.textContent = busy; if (await run()) close(); else { b.disabled = false; b.textContent = old; } };
-      };
-      once("#m4", "Wird gelöscht …", () => this._svc("call_log_delete", { time: c.times.join(",") }));
-      if (!known) return;
-      dlg.querySelector("#m1").onclick = () => { close(); this._startCall(c.nummer, true); };
-      dlg.querySelector("#m2").onclick = () => { close(); this._dialog("Kontakt speichern", [{ label: "Name", value: c.name || "", req: 1 }, { label: "Rufnummer", type: "tel", value: c.nummer, req: 1 }], "Speichern", ([n, r]) => this._svc("phonebook_set", { name: n, number: r }), { busy: "Wird gespeichert …" }); };
-      once("#m3", "Wird gesperrt …", () => this._svc("block_add", { number: c.nummer }));
-    });
+  _input(e) {
+    const t = e.target;
+    if (t.id === "q") { this._q = t.value; this._row = ""; this.shadowRoot.querySelector("#sx").hidden = !t.value; this._render(); }
+    else if (t.id === "pnum") { this._num = t.value.replace(/[^\d+*#\s/()-]/g, ""); this._numChanged(t.selectionStart); }
+    else if (t.dataset.a === "seek") { t.style.setProperty("--p", t.value / 10 + "%"); }
   }
 
-  /* ---------- Hörer: telefonieren direkt im Browser ---------- */
+  /* ---------- Anrufen ---------- */
   _secure() { return !!(window.isSecureContext && navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.RTCPeerConnection); }
   _ringHere() { if (this._phone) return this._phone.ringHere; try { return localStorage.getItem("sip_homepbx_ring") !== "off"; } catch { return true; } }
   _safeUrl() {
@@ -550,28 +734,50 @@ ${known ? `<button id="m1">Zurückrufen</button><button class="ghost" id="m2">Ko
     const base = ext.replace(/\/$/, "");
     return base === location.origin ? "" : base;
   }
-  /* Anrufen: hier im Hörer, sonst über die sichere Adresse im Browser, sonst über eine Nebenstelle */
-  _startCall(number = "", now = false) {
-    const nr = String(number || "").replace(/[^\d+*#]/g, "");
-    if (this._secure()) { this._openPhone(nr); if (now && nr) this._dialHere(nr); return; }
-    const base = this._safeUrl();
-    if (base) { window.open(`${base}${location.pathname}?homepbx=dial${nr ? "#tel=" + encodeURIComponent(nr) : ""}`, "_blank", "noopener"); return; }
-    this._viaExtension(nr);
+  /* Anrufen über das gewählte Telefon: hier im Hörer, über die sichere Adresse im Browser oder über eine Nebenstelle */
+  _startCall(number) {
+    const nr = dialable(number); if (!nr) return;
+    const via = this._via();
+    if (!via) { this._toast("Gerade ist kein Telefon erreichbar."); return; }
+    if (via !== HERE) { this._dialExt(via, nr); return; }
+    if (this._secure()) { this._dialHere(nr); return; }
+    window.open(`${this._safeUrl()}${location.pathname}?homepbx=dial#tel=${encodeURIComponent(nr)}`, "_blank", "noopener");
   }
-  _viaExtension(number = "") {
-    this._dialog("Anrufen", [{ label: "Von Nebenstelle", type: "ext", value: this._extensions().find((x) => x.state === "idle")?.num, req: 1 }, { label: "Rufnummer", type: "tel", value: number, req: 1 }], "Anrufen", ([x, n]) => this._svc("call", { extension: x, number: n }), { busy: "Wird gewählt …", contacts: true });
+
+  /* Gespräch über eine Nebenstelle: sie klingelt zuerst, nach dem Abnehmen wählt die Anlage */
+  async _dialExt(ext, number) {
+    if (this._extCall && !this._extCall.over) { this._showPhone(); return; }
+    if (ext === number) { this._toast("Das ist dieselbe Nebenstelle. Bitte ein anderes Telefon wählen."); return; }
+    const c = this._extCall = { ext, number, at: Date.now(), phase: "start" };
+    this._showPhone();
+    if (await this._svc("call", { extension: ext, number })) return;
+    if (this._extCall === c) { this._extCall = null; this._closePhone(); }
   }
+  _openExt(ext) {
+    const e = this._extensions().find((x) => x.num === String(ext)); if (!e || !e.call) return;
+    this._extCall = { ext: e.num, number: e.call.nummer, at: Date.now(), phase: "start", seen: true };
+    this._watchExtCall(); this._showPhone();
+  }
+  _watchExtCall() {
+    const c = this._extCall; if (!c || c.over) return;
+    const e = this._extensions().find((x) => x.num === c.ext), live = e && e.call;
+    if (live) { c.seen = true; c.phase = live.phase; c.dir = live.richtung; c.seit = live.seit; c.name = live.name; if (live.nummer) c.number = live.nummer; }
+    else if (c.seen) { c.over = "Gespräch beendet"; }
+    else if (Date.now() - c.at > 12000) { c.over = "Keine Rückmeldung der Anlage"; }
+    if (c.over) setTimeout(() => { if (this._extCall === c) { this._extCall = null; if (!(this._phone && this._phone.call) && !this._pre) this._closePhone(); } }, 2200);
+  }
+
   async _phoneInit() {
     if (this._phoneOff || !this.isConnected || !this._secure()) return;
     this._phoneOff = () => {};
-    // Von der App hierher geschickt? Dann gleich das Wählfeld zeigen (gewählt wird erst auf Tippen)
+    // Von der App hierher geschickt? Dann gleich die Wähltasten zeigen (gewählt wird erst auf Tippen)
     const q = new URLSearchParams(location.search);
     if (q.get("homepbx") === "dial") {
       const nr = (/[#&]tel=([^&]*)/.exec(location.hash) || [])[1] || "";
       q.delete("homepbx"); const rest = q.toString();
       history.replaceState(history.state, "", location.pathname + (rest ? "?" + rest : ""));
-      let tel = ""; try { tel = decodeURIComponent(nr).replace(/[^\d+*#]/g, ""); } catch {}
-      this._openPhone(tel);
+      try { this._num = dialable(decodeURIComponent(nr)); } catch {}
+      this._viaSel = HERE; this._view = "dial"; if (this._ent) this._render();
     }
     try {
       const mod = await import(`/${DOMAIN}/sip-homepbx-phone.js?v=${VERSION}`);
@@ -582,92 +788,90 @@ ${known ? `<button id="m1">Zurückrufen</button><button class="ghost" id="m2">Ko
     } catch (err) { console.warn("SIP HomePBX:", err); this._phoneOff = null; }
   }
   _phoneChanged() {
-    const call = this._phone && this._phone.call, d = this.shadowRoot.querySelector("#ph"), open = d.classList.contains("on");
-    if (call && !open) { this._phAuto = true; this._openPhone(); return; }
-    if (!open) return;
-    if (!call && this._phAuto) { this._closePhone(); return; }
-    this._drawPhone();
+    const line = this.shadowRoot.querySelector("#preg"); if (line && this._via() === HERE) line.textContent = this._phoneLine();
+    const call = this._phone && this._phone.call, open = this.shadowRoot.querySelector("#ph").classList.contains("on");
+    if (call) { this._pre = ""; if (!open) this._showPhone(); else this._drawPhone(); return; }
+    if (open && !this._pre) { if (this._extCall) this._drawPhone(); else this._closePhone(); }
   }
   async _dialHere(nr) {
+    if (this._pre || (this._phone && this._phone.call)) { this._showPhone(); return; }
+    this._pre = nr; this._showPhone();
     for (let i = 0; i < 50 && !this._phone; i++) await new Promise((r) => setTimeout(r, 100));
-    if (!this._phone) { this._toast("Der Hörer konnte nicht geladen werden."); return; }
-    this._phAuto = false;
+    if (this._pre !== nr) return; // inzwischen aufgelegt
+    this._pre = "";
+    if (!this._phone) { this._closePhone(); this._toast("Der Hörer konnte nicht geladen werden."); return; }
     this._phone.dial(nr);
+  }
+
+  /* ---------- Ansicht für das laufende Gespräch ---------- */
+  _showPhone() {
+    const d = this.shadowRoot.querySelector("#ph");
+    this._phView = ""; d.classList.add("on"); if (!d.open) d.showModal();
+    d.oncancel = (e) => { e.preventDefault(); if (this._extCall && !(this._phone && this._phone.call)) { this._extCall = null; this._closePhone(); } };
+    clearInterval(this._phTick);
+    this._phTick = setInterval(() => { this._watchExtCall(); this._drawPhone(); }, 1000);
+    this._drawPhone();
   }
   _closePhone() {
     const d = this.shadowRoot.querySelector("#ph");
-    clearInterval(this._phTick); d.classList.remove("on"); if (d.open) d.close(); d.innerHTML = ""; this._phView = ""; this._phAuto = false;
-  }
-  _openPhone(number = "") {
-    const d = this.shadowRoot.querySelector("#ph");
-    this._phNum = number; this._phView = "";
-    d.classList.add("on"); if (!d.open) d.showModal();
-    const away = () => { if (!(this._phone && this._phone.call)) this._closePhone(); };
-    d.oncancel = (e) => { e.preventDefault(); away(); };
-    d.onclick = (e) => { if (e.target === d) away(); };
-    clearInterval(this._phTick);
-    this._phTick = setInterval(() => this._drawPhone(), 1000);
-    this._drawPhone();
+    clearInterval(this._phTick); d.classList.remove("on"); if (d.open) d.close(); d.innerHTML = ""; this._phView = ""; this._phKeys = false;
   }
   _whoIs(call) {
-    const digits = (x) => String(x || "").replace(/\D/g, "").replace(/^0049|^49/, "0");
-    const hit = this._attr("phonebook", "eintraege").find((k) => digits(k.nummer) && digits(k.nummer) === digits(call.number)) || this._extensions().map((e) => ({ name: e.label || `Nebenstelle ${e.num}`, nummer: e.num })).find((k) => k.nummer === call.number);
-    return (hit && hit.name) || (call.name && call.name !== call.number && !/^anonym/i.test(call.name) ? call.name : "") || call.number || "Unbekannt";
+    return this._nameFor(call.number) || (call.name && call.name !== call.number && !/^anonym/i.test(call.name) ? call.name : "") || call.number || "Unbekannt";
   }
   _drawPhone() {
-    const d = this.shadowRoot.querySelector("#ph"), p = this._phone, call = p && p.call;
+    const d = this.shadowRoot.querySelector("#ph"), p = this._phone;
     if (!d.classList.contains("on")) return;
-    const view = call ? `${call.phase}|${call.muted}|${this._phKeys ? 1 : 0}` : "dial";
-    const line = call ? this._callLine(call) : p && p.outdated ? "Neue Version: bitte Seite neu laden" : !p || p.reg === "connecting" ? "Verbinde mit der Anlage …" : p.reg === "ready" || !p.ringHere ? "Bereit" : "Anlage gerade nicht erreichbar";
+    const own = (p && p.call) || (this._pre ? { dir: "out", number: this._pre, phase: "calling" } : null), x = own ? null : this._extCall;
+    if (!own && !x) { this._closePhone(); return; }
+    const view = own ? `${own.phase}|${own.muted}|${this._phKeys ? 1 : 0}` : `x|${x.phase}|${x.over || ""}|${x.number}`;
     if (view !== this._phView) {
-      this._phView = view;
-      d.innerHTML = `<div class="box ph">${call ? this._callHtml(call) : this._dialHtml()}</div>`;
-      if (call) this._bindCall(d, p); else { this._phKeys = false; this._bindDial(d); }
+      this._phView = view; d.classList.toggle("k", !!this._phKeys);
+      const c = own || x, who = this._whoIs(c);
+      d.setAttribute("aria-label", "Gespräch mit " + who);
+      d.innerHTML = `${avatar(/\p{L}/u.test(who) && who !== "Unbekannt" ? who : "")}<h2>${esc(who)}</h2>${c.number && who !== c.number ? `<p>${esc(c.number)}</p>` : ""}<div id="pst" role="status"></div>${own ? this._ownHtml(own) : this._extHtml(x)}`;
+      if (own) this._bindOwn(d, p); else this._bindExt(d, x);
     }
-    const st = d.querySelector("#pst"); if (st) st.textContent = line;
+    const st = d.querySelector("#pst"), line = own ? this._ownLine(own) : this._extLine(x);
+    if (st && st.textContent !== line) st.textContent = line;
   }
-  _callLine(c) {
-    if (c.phase === "active") { const s = Math.floor((Date.now() - c.since) / 1000); return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}${c.muted ? " · stumm" : ""}`; }
+  _round(id, icon, text, on) { return `<button class="rb ${on ? "on" : ""}" id="${id}" aria-pressed="${!!on}"><span class="s">${ic(icon)}</span>${text}</button>`; }
+  _endBtn(id, text, yes) { return `<button class="end ${yes ? "yes" : ""}" id="${id}"><span>${ic(yes ? "mdi:phone" : "mdi:phone-hangup")}</span>${text}</button>`; }
+  /* Gespräch auf diesem Gerät */
+  _ownLine(c) {
+    if (c.phase === "active") return clock((Date.now() - c.since) / 1000) + (c.muted ? " · stumm" : "");
     return { calling: "Wird gewählt …", alerting: "Es klingelt …", ringing: "Eingehender Anruf", connecting: "Verbinde …", ended: c.text || "Gespräch beendet" }[c.phase] || "";
   }
-  _keysHtml() { return `<div class="keys">${"123456789*0#".split("").map((k) => `<button class="ghost" data-k="${k}">${k}</button>`).join("")}</div>`; }
-  _callHtml(c) {
-    const who = this._whoIs(c);
-    const head = `<div class="who"><b>${esc(who)}</b>${c.number && who !== c.number ? `<span>${esc(c.number)}</span>` : ""}<span id="pst"></span></div>`;
-    if (c.phase === "ended") return head;
-    if (c.phase === "ringing") return `${head}<div class="btns"><button class="off" id="pno">Ablehnen</button><button class="go" id="pyes">Annehmen</button></div>`;
-    return `${head}${c.phase === "active" ? `${this._phKeys ? this._keysHtml() : ""}<div class="btns"><button class="ghost" id="pmute">${c.muted ? "Ton wieder an" : "Stummschalten"}</button><button class="ghost" id="pkeys">${this._phKeys ? "Tasten ausblenden" : "Tasten"}</button></div>` : ""}<div class="btns"><button class="off" id="pend">Auflegen</button></div>`;
+  _ownHtml(c) {
+    if (c.phase === "ended") return "";
+    if (c.phase === "ringing") return `<div class="sp"></div><div class="cbs" style="gap:72px;margin:0">${this._endBtn("pno", "Ablehnen")}${this._endBtn("pyes", "Annehmen", 1)}</div>`;
+    return `<p style="font-size:14px">Gespräch über dieses Gerät</p>${c.phase === "active" && this._phKeys ? this._keysHtml() : ""}<div class="sp"></div>${c.phase === "active" ? `<div class="cbs">${this._round("pmute", "mdi:microphone-off", "Stumm", c.muted)}${this._round("pkeys", "mdi:dialpad", "Tasten", this._phKeys)}</div>` : ""}${this._endBtn("pend", "Auflegen")}`;
   }
-  _bindCall(d, p) {
+  _bindOwn(d, p) {
     const on = (id, fn) => { const b = d.querySelector(id); if (b) b.onclick = fn; };
-    on("#pno", () => p.hangup()); on("#pend", () => p.hangup()); on("#pyes", () => p.answer()); on("#pmute", () => p.mute());
+    on("#pno", () => p.hangup()); on("#pyes", () => p.answer()); on("#pmute", () => p.mute());
+    on("#pend", () => { if (this._pre) { this._pre = ""; this._closePhone(); } else p.hangup(); });
     on("#pkeys", () => { this._phKeys = !this._phKeys; this._drawPhone(); });
     d.querySelectorAll("[data-k]").forEach((b) => b.onclick = () => p.dtmf(b.dataset.k));
   }
-  _dialHtml() {
-    return `<div class="top"><h3>Anrufen</h3><small id="pst" style="color:var(--mt)"></small></div>
-<input class="num" id="pnum" type="tel" inputmode="none" autocomplete="off" placeholder="Nummer" aria-label="Rufnummer" value="${esc(this._phNum || "")}">
-${this._keysHtml()}
-<div class="btns" style="max-width:320px;width:100%;margin:0 auto"><button class="ghost" id="pdel" aria-label="Letzte Ziffer löschen">Löschen</button><button class="go" id="pgo" style="flex:2">Anrufen</button></div>
-<label style="margin:6px 0 0">Telefonbuch</label><input class="w" id="pfind" type="text" placeholder="Name suchen" autocomplete="off"><div class="list" id="plist"></div>
-<div class="btns"><button class="ghost sm" id="pext">Über ein anderes Telefon anrufen</button><button class="ghost sm" id="pcls">Schließen</button></div>`;
+  /* Gespräch an einem Telefon im Haus: hier nur Anzeige und Auflegen */
+  _extLine(x) {
+    if (x.over) return x.over;
+    if (x.phase === "verbunden") return this._since(x);
+    if (x.phase === "waehlt") return "Wird gewählt …";
+    if (x.phase === "klingelt") return x.dir === "eingehend" ? `Klingelt bei ${this._extTitle(x.ext)}` : `Nebenstelle ${x.ext} klingelt – bitte abnehmen`;
+    return "Wird vorbereitet …";
   }
-  _bindDial(d) {
-    const $ = (x) => d.querySelector(x), num = $("#pnum"), list = $("#plist"), find = $("#pfind");
-    const keep = () => { this._phNum = num.value; };
-    const book = this._attr("phonebook", "eintraege").map((k) => ({ n: k.name, r: k.nummer })).concat(this._extensions().filter((e) => e.state !== "offline" && e.state !== "unavailable").map((e) => ({ n: e.label || `Nebenstelle ${e.num}`, r: e.num, int: 1 })));
-    const fill = () => {
-      const f = find.value.trim().toLowerCase(), hits = book.map((k, i) => ({ ...k, i })).filter((k) => !f || k.n.toLowerCase().includes(f) || k.r.includes(f));
-      list.innerHTML = hits.map((k) => `<div class="row tap" role="button" tabindex="0" data-c="${k.i}"><div class="t"><b>${esc(k.n)}</b><small>${k.int ? "Nebenstelle " : ""}${esc(k.r)}</small></div><ha-icon icon="mdi:phone"></ha-icon></div>`).join("") || `<div class="empty">${f ? "Kein Treffer." : "Noch keine Kontakte gespeichert."}</div>`;
-      list.querySelectorAll("[data-c]").forEach((x) => { x.onclick = () => this._dialHere(book[Number(x.dataset.c)].r); x.onkeydown = (e) => { if (e.key === "Enter") x.onclick(); }; });
-    };
-    const go = () => { keep(); const nr = num.value.replace(/[^\d+*#]/g, ""); if (nr) this._dialHere(nr); else { $("#pst").textContent = "Bitte eine Nummer eingeben"; } };
-    num.oninput = keep; num.onkeydown = (e) => { if (e.key === "Enter") go(); };
-    d.querySelectorAll("[data-k]").forEach((b) => b.onclick = () => { num.value += b.dataset.k; keep(); });
-    $("#pdel").onclick = () => { num.value = num.value.slice(0, -1); keep(); };
-    $("#pgo").onclick = go; find.oninput = fill; fill();
-    $("#pcls").onclick = () => this._closePhone();
-    $("#pext").onclick = () => { const nr = num.value; this._closePhone(); this._viaExtension(nr); };
+  _extHtml(x) {
+    if (x.over) return "";
+    const t = `<b>${esc(this._extTitle(x.ext))}</b>`;
+    const text = x.phase === "verbunden" ? `Gesprochen wird am Telefon ${t}, nicht hier.` : x.phase === "waehlt" ? `Am Telefon ${t} wurde abgenommen. Die Gegenstelle ist noch nicht dran.` : x.dir === "eingehend" ? `Annehmen kannst du am Telefon ${t}.` : `Bitte das Telefon ${t} abnehmen. Danach wählt die Anlage die Nummer. Gesprochen wird dort, nicht hier.`;
+    return `<div class="hint s">${ic("mdi:phone-classic")}<span>${text}</span></div><div class="sp"></div>${this._endBtn("pend", "Auflegen")}<button class="ib s" id="pmin" aria-label="Ansicht schließen, das Gespräch läuft weiter">${ic("mdi:chevron-down")}</button>`;
+  }
+  _bindExt(d, x) {
+    const end = d.querySelector("#pend"), min = d.querySelector("#pmin");
+    if (end) end.onclick = async () => { if (end.disabled) return; end.disabled = true; if (!(await this._svc("hangup", { extension: x.ext }))) end.disabled = false; else if (!x.seen) x.over = "Aufgelegt", x.seen = true, setTimeout(() => { if (this._extCall === x) { this._extCall = null; this._closePhone(); } }, 1200); };
+    if (min) min.onclick = () => { this._extCall = null; this._closePhone(); };
   }
 
   /* Prüft, ob dieses Gerät im Dashboard telefonieren könnte. Der Ton bleibt auf dem Gerät. */
@@ -687,7 +891,7 @@ ${line(secure, `<b>Verbindung</b><br><small>${esc(location.origin)} · ${secure 
 ${line(api, `<b>Mikrofon-Zugriff</b><br><small>${api ? "wird angeboten" : "wird hier nicht angeboten"}</small>`)}
 ${line(rtc, `<b>Telefonie-Technik (WebRTC)</b><br><small>${rtc ? "vorhanden" : "fehlt"}</small>`)}</div>
 <div id="mres">${api ? "" : `<p>Das Mikrofon ist über diese Adresse gesperrt.${alt ? ` Über <b>${esc(alt)}</b> sollte es gehen. Dafür muss dieses Gerät die Adresse erreichen (zum Beispiel mit eingeschaltetem VPN).` : ""}</p>`}</div>
-<div class="btns">${api ? `<button id="mgo">Test starten</button>` : alt ? `<button id="mopen">Sichere Adresse im Browser öffnen</button>` : ""}<button class="ghost" id="mno">Schließen</button></div>`, (dlg, close) => {
+<div class="btns">${api ? `<button class="pri" id="mgo">Test starten</button>` : alt ? `<button class="pri" id="mopen">Sichere Adresse im Browser öffnen</button>` : ""}<button class="ghost" id="mno">Schließen</button></div>`, (dlg, close) => {
       dlg.querySelector("#mno").onclick = close;
       const open = dlg.querySelector("#mopen");
       if (open) open.onclick = () => window.open(alt + location.pathname, "_blank", "noopener");
@@ -743,19 +947,25 @@ ${line(rtc, `<b>Telefonie-Technik (WebRTC)</b><br><small>${rtc ? "vorhanden" : "
     });
   }
 
-  _stopAudio() {
-    if (this._aud) { try { this._aud.pause(); } catch {} this._aud = null; }
-  }
-
+  /* ---------- Nachrichten abspielen ---------- */
+  _stopAudio() { if (this._aud) { try { this._aud.pause(); } catch {} this._aud = null; } }
   async _play(id) {
+    const cur = this._aud;
+    if (cur && cur.dataset.id === id) { if (cur.paused) cur.play().catch(() => {}); else cur.pause(); return; }
+    this._stopAudio();
+    const a = document.createElement("audio"); a.dataset.id = id; this._aud = a;
     try {
       const res = await this._hass.callWS({ type: "auth/sign_path", path: `/api/${DOMAIN}/voicemail/${id}`, expires: 300 });
-      this._stopAudio();
-      const a = document.createElement("audio");
-      a.controls = true; a.autoplay = true; a.src = this._hass.hassUrl(res.path); a.dataset.id = id;
-      this._aud = a;
-      this._sig = ""; this._render();
-    } catch (err) { this._toast("Abspielen nicht möglich: " + (err.message || err)); }
+      if (this._aud !== a) return;
+      for (const n of ["timeupdate", "play", "pause", "loadedmetadata"]) a.addEventListener(n, () => { if (this._aud === a) this._progress(); });
+      a.addEventListener("ended", () => { if (this._aud === a) { a.currentTime = 0; this._progress(); } });
+      a.src = this._hass.hassUrl(res.path);
+      this._render();
+      await a.play();
+    } catch (err) {
+      if (this._aud !== a || (err && err.name === "AbortError")) return;
+      this._aud = null; this._render(); this._toast("Abspielen nicht möglich: " + ((err && err.message) || err));
+    }
   }
 
   async _change(e) {
@@ -763,14 +973,12 @@ ${line(rtc, `<b>Telefonie-Technik (WebRTC)</b><br><small>${rtc ? "vorhanden" : "
     if (!el) return;
     const id = el.dataset.id, a = el.dataset.a;
     if (a === "ringhere") { if (this._phone) this._phone.ringHere = el.checked; return; }
+    if (a === "seek") { const x = this._aud, len = x && (isFinite(x.duration) ? x.duration : Number(el.closest("[data-len]").dataset.len)); if (x && len) x.currentTime = (el.value / 1000) * len; this._drag = false; return; }
     // Fehlgeschlagen: Meldung zeigen und den wirklichen Stand wieder anzeigen
-    const fail = (err) => { this._toast((err && err.message) || String(err)); this._sig = ""; if (el.blur) el.blur(); this._pending = false; this._render(); };
+    const fail = (err) => { this._toast((err && err.message) || String(err)); if (el.blur) el.blur(); this._pending = false; this._render(); };
     if (a === "toggle") await this._hass.callService("homeassistant", el.checked ? "turn_on" : "turn_off", { entity_id: id }).catch(fail);
-    else if (a === "set") {
-      if (el.type === "password" && !el.value) return;
-      await this._hass.callService("text", "set_value", { entity_id: id, value: el.value }).catch(fail);
-      if (el.type === "password") el.value = "";
-    } else if (a === "setnum") await this._hass.callService("number", "set_value", { entity_id: id, value: Number(el.value) }).catch(fail);
+    else if (a === "set") await this._hass.callService("text", "set_value", { entity_id: id, value: el.value }).catch(fail);
+    else if (a === "setnum") await this._hass.callService("number", "set_value", { entity_id: id, value: Number(el.value) }).catch(fail);
     else if (a === "select") await this._hass.callService("select", "select_option", { entity_id: id, option: el.value }).catch(fail);
   }
 }
@@ -778,5 +986,5 @@ ${line(rtc, `<b>Telefonie-Technik (WebRTC)</b><br><small>${rtc ? "vorhanden" : "
 if (!customElements.get("sip-homepbx-card")) customElements.define("sip-homepbx-card", SipHomepbxCard);
 window.customCards = window.customCards || [];
 if (!window.customCards.some((c) => c.type === "sip-homepbx-card"))
-  window.customCards.push({ type: "sip-homepbx-card", name: "SIP HomePBX Telefon", description: "Telefon-Karte: Nebenstellen, Anrufe, Anrufbeantworter, Einstellungen", preview: false });
-console.info(`%c SIP-HOMEPBX-CARD %c ${VERSION}`, "color:#fff;background:#7e57c2", "");
+  window.customCards.push({ type: "sip-homepbx-card", name: "SIP HomePBX Telefon", description: "Telefon-Karte: Anrufliste, Wähltasten, Kontakte, Anrufbeantworter, Einstellungen", preview: false });
+console.info(`%c SIP-HOMEPBX-CARD %c ${VERSION}`, "color:#fff;background:#5468d4", "");

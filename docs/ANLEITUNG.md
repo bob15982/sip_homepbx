@@ -26,9 +26,9 @@ Mehr ist nicht nötig, die Karte findet alles selbst.
 
 ## 4. Nebenstellen
 
-- **Einzeln:** in der Karte unter Einstellungen, *Nebenstelle anlegen*.
+- **Einzeln:** in der Karte im Menü mit den drei Punkten unter Einstellungen, *Nebenstelle anlegen*.
 - **Für die Familie:** Konfigurieren, *Nebenstellen für Personen anlegen*. Jede gewählte Person bekommt die nächste freie Nummer.
-- **Handy einrichten:** in der Karte unter Einstellungen den *QR-Code* der Nebenstelle öffnen und mit Linphone scannen, siehe [Handy einrichten](HANDY_EINRICHTUNG.md).
+- **Handy einrichten:** in der Karte im Menü mit den drei Punkten unter Einstellungen den *QR-Code* der Nebenstelle öffnen und mit Linphone scannen, siehe [Handy einrichten](HANDY_EINRICHTUNG.md).
 - **DECT über die FRITZ!Box:** In der FRITZ!Box eine Rufnummer bei "Anderer Anbieter" anlegen. Registrar ist die Adresse von Home Assistant, Benutzername die Nummer der Nebenstelle, dazu ihr Passwort.
 
 An einer Nebenstelle dürfen bis zu fünf Geräte angemeldet sein. Bei einem Anruf klingeln alle.
@@ -51,20 +51,20 @@ An einer Nebenstelle dürfen bis zu fünf Geräte angemeldet sein. Bei einem Anr
 
 ### Im Browser telefonieren (ohne SIP-App)
 
-*Anrufen* in der Telefon-Karte öffnet den Hörer: Nummer eintippen oder einen Kontakt antippen.
+In der Telefon-Karte unter *Wähltasten* bei *Anrufen über* "Dieses Gerät" wählen, dann die Nummer eintippen oder überall auf den grünen Hörer tippen.
 
 - Der Browser gibt das Mikrofon nur über eine sichere Adresse (https) frei. Ist die Karte über http geöffnet, öffnet *Anrufen* die externe https-Adresse aus den Netzwerk-Einstellungen von Home Assistant im Browser. Beim ersten Mal musst du dich dort anmelden und das Mikrofon erlauben.
 - Der Ton geht direkt zwischen Browser und Anlage. Unterwegs braucht das Gerät deshalb ein VPN ins Heimnetz (zum Beispiel WireGuard oder Tailscale). Nur die https-Adresse freizugeben reicht nicht.
-- Eingehende Anrufe klingeln im Browser, solange die Seite mit der Karte offen ist. Ein- und ausschalten je Gerät: Einstellungen, *Anrufe hier annehmen*.
-- **Bei geschlossener Seite:** Unter Konfigurieren, *Meldungen bei Anrufen*, die Handys wählen (`mobile_app_...`) und in der Karte unter Einstellungen *Anrufe per Benachrichtigung* einschalten. Bei einem Anruf die Meldung antippen, dann öffnet sich die Seite zum Annehmen. Den Klingelton stellst du am Handy ein: Benachrichtigungen der Home-Assistant-App, Kanal "Telefon klingelt".
+- Eingehende Anrufe klingeln im Browser, solange die Seite mit der Karte offen ist. Ein- und ausschalten je Gerät: Einstellungen, *Auf diesem Gerät klingeln*.
+- **Bei geschlossener Seite:** Unter Konfigurieren, *Meldungen bei Anrufen*, die Handys wählen (`mobile_app_...`) und in der Karte im Menü mit den drei Punkten unter Einstellungen *Anrufe per Benachrichtigung* einschalten. Bei einem Anruf die Meldung antippen, dann öffnet sich die Seite zum Annehmen. Den Klingelton stellst du am Handy ein: Benachrichtigungen der Home-Assistant-App, Kanal "Telefon klingelt".
 - Alle Browser teilen sich eine eingebaute Nebenstelle (70, oder die nächste freie Nummer). Sie ist über diese Nummer auch intern erreichbar.
 
 ## 6. Funktionen
 
-- **Anrufbeantworter:** in der Karte unter Nachrichten. Für die gesprochene Standardansage unter Konfigurieren, *Meldungen bei Anrufen*, eine Sprachausgabe wählen. Ohne sie hört der Anrufer nur den Ton.
+- **Anrufbeantworter:** in der Karte unter *Anrufbeantworter*, die Ansage unter Einstellungen. Für die gesprochene Standardansage unter Konfigurieren, *Meldungen bei Anrufen*, eine Sprachausgabe wählen. Ohne sie hört der Anrufer nur den Ton.
 - **Nicht stören:** je Nebenstelle. Gilt für Anrufe von außen, Durchsage und Türklingel. Interne Anrufe und Ansagen aus Home Assistant klingeln trotzdem.
-- **Sperrliste und Telefonbuch:** in der Karte unter Anrufe.
-- **Anrufliste löschen:** in der Karte unter Anrufe, *Anrufe löschen*, oder einen einzelnen Anruf antippen.
+- **Telefonbuch:** in der Karte unter *Kontakte*. **Sperrliste:** Menü mit den drei Punkten.
+- **Anrufliste löschen:** in der Karte im Menü mit den drei Punkten, *Anrufliste löschen*, oder einen einzelnen Anruf antippen.
 - **Rufumleitung:** braucht zwei Leitungen beim Anbieter, siehe [Rufumleitung](RUFUMLEITUNG.md). Ist sie eingeschaltet, hat sie Vorrang vor dem Anrufbeantworter.
 - **Fernwahl per PIN:** siehe [Fernwahl](FERNWAHL.md).
 

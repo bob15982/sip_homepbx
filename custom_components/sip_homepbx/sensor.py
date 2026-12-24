@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 from homeassistant.components.sensor import (
     SensorDeviceClass,
     SensorEntity,
@@ -216,6 +218,7 @@ class ExtensionStatusSensor(CoordinatorEntity[PbxCoordinator], SensorEntity):
     _attr_name = None  # Anzeigename = Name der Nebenstelle, z. B. "Nebenstelle 20"
     _attr_device_class = SensorDeviceClass.ENUM
     _attr_options = [STATE_OFFLINE, STATE_IDLE, STATE_IN_CALL]
+    _unrecorded_attributes = frozenset({"gespraech"})
 
     def __init__(
         self, coordinator: PbxCoordinator, entry: PbxConfigEntry, ext: str
@@ -239,5 +242,14 @@ class ExtensionStatusSensor(CoordinatorEntity[PbxCoordinator], SensorEntity):
         return self.coordinator.data["extensions"].get(self._ext, STATE_OFFLINE)
 
     @property
-    def extra_state_attributes(self) -> dict[str, str]:
-        return {"nummer": self._ext, "bezeichnung": self.coordinator.labels.get(self._ext, "")}
+    def extra_state_attributes(self) -> dict[str, Any]:
+        attributes: dict[str, Any] = {
+            "nummer": self._ext,
+            "bezeichnung": self.coordinator.labels.get(self._ext, ""),
+        }
+        if call := self.coordinator.live.for_extension(self._ext):
+            attributes["gespraech"] = {
+                **call,
+                "name": self.coordinator.phonebook.name_for(call["nummer"]) or "",
+            }
+        return attributes
