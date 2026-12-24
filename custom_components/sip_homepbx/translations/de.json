@@ -349,6 +349,12 @@
     },
     "app_outdated": {
       "message": "Die App SIP HomePBX (Asterisk) braucht mindestens Version {version}. Bitte unter Einstellungen, Apps aktualisieren."
+    },
+    "call_log_choice": {
+      "message": "Bitte wählen, welche Anrufe gelöscht werden sollen."
+    },
+    "call_log_confirm": {
+      "message": "Bitte zum Löschen die Bestätigung einschalten."
     }
   },
   "selector": {
@@ -362,6 +368,15 @@
         "vodafone": "Vodafone",
         "fritzbox": "FRITZ!Box",
         "generic": "Anderer Anbieter"
+      }
+    },
+    "call_log_type": {
+      "options": {
+        "all": "Alle Anrufe",
+        "missed": "Verpasste Anrufe",
+        "incoming": "Angenommene Anrufe",
+        "outgoing": "Ausgehende Anrufe",
+        "internal": "Interne Anrufe"
       }
     }
   },
@@ -561,6 +576,24 @@
         "ignore_dnd": {
           "name": "Auch bei Nicht stören",
           "description": "Klingelt auch bei Nebenstellen auf Nicht stören."
+        }
+      }
+    },
+    "call_log_delete": {
+      "name": "Anrufliste löschen",
+      "description": "Löscht Anrufe aus der Anrufliste: alle, eine Art oder einzelne Einträge.",
+      "fields": {
+        "type": {
+          "name": "Art",
+          "description": "Welche Anrufe gelöscht werden."
+        },
+        "time": {
+          "name": "Einzelne Anrufe",
+          "description": "Zeitpunkte der Einträge aus dem Attribut anrufe, mit Komma getrennt."
+        },
+        "confirm": {
+          "name": "Bestätigung",
+          "description": "Nötig, wenn eine Art gewählt ist."
         }
       }
     }

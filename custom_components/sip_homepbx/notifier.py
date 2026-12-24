@@ -17,6 +17,7 @@ from .const import (
     CONF_TTS_ENTITY,
     NOTIFY_TAG,
 )
+from .voicemail import tts_language
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -91,18 +92,15 @@ async def async_notify_call(
             message = "Eingehender Anruf von einer unbekannten Nummer"
         else:
             message = f"Eingehender Anruf von {spoken}"
+        payload = {
+            "entity_id": tts_entity,
+            "media_player_entity_id": speakers,
+            "message": message,
+        }
+        if language := tts_language(hass, tts_entity):
+            payload["language"] = language
         try:
-            await hass.services.async_call(
-                "tts",
-                "speak",
-                {
-                    "entity_id": tts_entity,
-                    "media_player_entity_id": speakers,
-                    "message": message,
-                    "language": hass.config.language,
-                },
-                blocking=False,
-            )
+            await hass.services.async_call("tts", "speak", payload, blocking=False)
         except HomeAssistantError as err:
             _LOGGER.warning("Ansage auf %s fehlgeschlagen: %s", speakers, err)
 

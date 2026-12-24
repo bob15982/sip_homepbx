@@ -349,6 +349,12 @@
     },
     "app_outdated": {
       "message": "The SIP HomePBX (Asterisk) app needs at least version {version}. Please update it under Settings, Apps."
+    },
+    "call_log_choice": {
+      "message": "Please choose which calls to delete."
+    },
+    "call_log_confirm": {
+      "message": "Please turn on the confirmation to delete."
     }
   },
   "selector": {
@@ -362,6 +368,15 @@
         "vodafone": "Vodafone",
         "fritzbox": "FRITZ!Box",
         "generic": "Other provider"
+      }
+    },
+    "call_log_type": {
+      "options": {
+        "all": "All calls",
+        "missed": "Missed calls",
+        "incoming": "Answered calls",
+        "outgoing": "Outgoing calls",
+        "internal": "Internal calls"
       }
     }
   },
@@ -561,6 +576,24 @@
         "ignore_dnd": {
           "name": "Ignore do not disturb",
           "description": "Also rings extensions set to do not disturb."
+        }
+      }
+    },
+    "call_log_delete": {
+      "name": "Delete call log",
+      "description": "Deletes calls from the call log: all, one type or single entries.",
+      "fields": {
+        "type": {
+          "name": "Type",
+          "description": "Which calls to delete."
+        },
+        "time": {
+          "name": "Single calls",
+          "description": "Times of the entries from the attribute anrufe, separated by commas."
+        },
+        "confirm": {
+          "name": "Confirmation",
+          "description": "Required when a type is chosen."
         }
       }
     }

@@ -54,6 +54,7 @@ An einer Nebenstelle dürfen bis zu fünf Geräte angemeldet sein. Bei einem Anr
 - **Anrufbeantworter:** in der Karte unter Nachrichten. Für die gesprochene Standardansage unter Konfigurieren, *Meldungen bei Anrufen*, eine Sprachausgabe wählen. Ohne sie hört der Anrufer nur den Ton.
 - **Nicht stören:** je Nebenstelle. Gilt für Anrufe von außen, Durchsage und Türklingel. Interne Anrufe und Ansagen aus Home Assistant klingeln trotzdem.
 - **Sperrliste und Telefonbuch:** in der Karte unter Anrufe.
+- **Anrufliste löschen:** in der Karte unter Anrufe, *Anrufe löschen*, oder einen einzelnen Anruf antippen.
 - **Rufumleitung:** braucht zwei Leitungen beim Anbieter, siehe [Rufumleitung](RUFUMLEITUNG.md). Ist sie eingeschaltet, hat sie Vorrang vor dem Anrufbeantworter.
 - **Fernwahl per PIN:** siehe [Fernwahl](FERNWAHL.md).
 
@@ -74,7 +75,7 @@ Tür öffnen: Jeder, der an einer klingelnden Nebenstelle abnimmt, kann die Ziff
 
 ### Aktionen
 
-`sip_homepbx.call`, `hangup`, `announce`, `doorbell`, `add_extension`, `remove_extension`, `create_qr`, `phonebook_set`, `phonebook_remove`, `block_add`, `block_remove`, `voicemail_play`, `voicemail_delete`
+`sip_homepbx.call`, `hangup`, `announce`, `doorbell`, `add_extension`, `remove_extension`, `create_qr`, `phonebook_set`, `phonebook_remove`, `block_add`, `block_remove`, `call_log_delete`, `voicemail_play`, `voicemail_delete`
 
 ### Ereignisse
 

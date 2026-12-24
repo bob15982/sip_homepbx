@@ -24,6 +24,7 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .api import AriClient, AriError
 from .app_setup import AppSetupError, async_remove_extension, async_save_extension
+from .calllog import KINDS
 from .calls import CallTracker, UnrungCalls
 from .cleanup import async_forget_extension
 from .const import (
@@ -45,7 +46,7 @@ from .provision import ProvisionStore, ProvisionView, async_create_qr
 from .voicemail import VoicemailView, async_speech_file
 from .watcher import ExtensionWatcher
 
-CARD_VERSION = "0.26.0"
+CARD_VERSION = "0.27.0"
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -64,6 +65,7 @@ SERVICE_ANNOUNCE = "announce"
 SERVICE_DOORBELL = "doorbell"
 SERVICE_BLOCK_ADD = "block_add"
 SERVICE_BLOCK_REMOVE = "block_remove"
+SERVICE_CALL_LOG_DELETE = "call_log_delete"
 SERVICE_VOICEMAIL_PLAY = "voicemail_play"
 SERVICE_VOICEMAIL_DELETE = "voicemail_delete"
 
@@ -370,6 +372,21 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
             )
         await coordinator.async_sync_rules()
 
+    async def call_log_delete(call: ServiceCall) -> None:
+        """Anrufe aus der Anrufliste löschen: eine Art oder einzelne Einträge."""
+        coordinator = _coordinator()
+        kind = str(call.data.get("type") or "").strip() or None
+        times = {t.strip() for t in str(call.data.get("time") or "").split(",") if t.strip()}
+        if (kind is None and not times) or (kind and kind != "all" and kind not in KINDS):
+            raise ServiceValidationError(
+                translation_domain=DOMAIN, translation_key="call_log_choice"
+            )
+        if kind and not call.data.get("confirm"):
+            raise ServiceValidationError(
+                translation_domain=DOMAIN, translation_key="call_log_confirm"
+            )
+        coordinator.calllog.delete(kind, times)
+
     async def block_remove(call: ServiceCall) -> None:
         coordinator = _coordinator()
         if not coordinator.rules.unblock(str(call.data.get("number", ""))):
@@ -384,6 +401,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     hass.services.async_register(DOMAIN, SERVICE_DOORBELL, doorbell_service)
     hass.services.async_register(DOMAIN, SERVICE_BLOCK_ADD, block_add)
     hass.services.async_register(DOMAIN, SERVICE_BLOCK_REMOVE, block_remove)
+    hass.services.async_register(DOMAIN, SERVICE_CALL_LOG_DELETE, call_log_delete)
     hass.services.async_register(DOMAIN, SERVICE_VOICEMAIL_PLAY, voicemail_play)
     hass.services.async_register(DOMAIN, SERVICE_VOICEMAIL_DELETE, voicemail_delete)
     hass.http.register_view(VoicemailView())

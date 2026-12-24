@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.27.0
+- Neu: Anrufe löschen. In der Telefon-Karte unter Anrufe gibt es "Anrufe löschen" für verpasste, angenommene, ausgehende, interne oder alle Anrufe, jeweils mit Rückfrage. Einzelne Einträge löschst du durch Antippen, auch bei "Unbekannt".
+- Neu: Aktion `sip_homepbx.call_log_delete` für Automationen.
+- Behoben: Sprachausgaben, die Deutsch als "de_DE" oder "de-DE" führen (zum Beispiel Piper oder Home Assistant Link), funktionieren jetzt für Ansagen und Meldungen.
+
 ## 0.26.0
 - Neu: Türklingel. Die Aktion `sip_homepbx.doorbell` lässt Telefone klingeln, spricht einen Text und meldet die gedrückte Ziffer als Ereignis `sip_homepbx_doorbell`, zum Beispiel zum Öffnen der Tür.
 - Neu: Drei Blueprints: Türklingel auf dem Telefon, Medien beim Telefonieren pausieren, Lichtsignal bei Anruf.

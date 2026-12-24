@@ -21,6 +21,13 @@ INCOMING = "eingehend"
 OUTGOING = "ausgehend"
 INTERNAL = "intern"
 MISSED = "verpasst"
+# Auswahl der Aktion "Anrufliste löschen"
+KINDS = {
+    "missed": MISSED,
+    "incoming": INCOMING,
+    "outgoing": OUTGOING,
+    "internal": INTERNAL,
+}
 
 _ENDPOINT = re.compile(r"^PJSIP/(.+)-[0-9a-fA-F]{8}$")
 
@@ -133,6 +140,23 @@ class CallLog:
                 "dauer": 0,
             }
         )
+
+    def delete(self, kind: str | None, times: set[str]) -> int:
+        """Lösche alle Anrufe einer Art ("all" für alle) oder die mit diesen Zeitpunkten."""
+        keep = [
+            e
+            for e in self.entries
+            if not (
+                e.get("zeit") in times
+                or (kind is not None and (kind == "all" or e.get("richtung") == KINDS[kind]))
+            )
+        ]
+        removed = len(self.entries) - len(keep)
+        if removed:
+            self.entries[:] = keep
+            self._store.async_delay_save(lambda: {"entries": self.entries}, 1)
+            self._on_change()
+        return removed
 
     async def async_flush(self) -> None:
         """Sofort speichern (vor dem Neuladen)."""

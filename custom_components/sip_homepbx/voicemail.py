@@ -241,6 +241,20 @@ class VoicemailView(HomeAssistantView):
         return web.FileResponse(path, headers={"Content-Type": "audio/wav"})
 
 
+def tts_language(hass: HomeAssistant, tts_entity: str) -> str | None:
+    """Sprache in der Schreibweise der Sprachausgabe (de, de-DE oder de_DE)."""
+    entity = hass.states.get(tts_entity) and hass.data["tts"].get_entity(tts_entity)
+    supported = list(getattr(entity, "supported_languages", None) or [])
+    wanted = hass.config.language
+    if not supported or wanted in supported:
+        return wanted
+    base = wanted.lower().replace("_", "-").split("-")[0]
+    same = [s for s in supported if s.lower().replace("_", "-").split("-")[0] == base]
+    country = (hass.config.country or base).lower()
+    same.sort(key=lambda s: not s.lower().endswith((f"-{country}", f"_{country}")))
+    return same[0] if same else None
+
+
 def _prune_speech() -> None:
     """Behalte nur die zuletzt benutzten Ansagen."""
     try:
@@ -294,7 +308,7 @@ async def async_tts_to_wav(
 
     try:
         source = tts.generate_media_source_id(
-            hass, message=text, engine=tts_entity, language=hass.config.language
+            hass, message=text, engine=tts_entity, language=tts_language(hass, tts_entity)
         )
         _ext, audio = await tts.async_get_media_source_audio(hass, source)
         await hass.async_add_executor_job(os.makedirs, BASE_DIR, 0o755, True)

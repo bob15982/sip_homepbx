@@ -1,5 +1,5 @@
 /* SIP HomePBX – Telefon-Karte für das Dashboard. Findet die Entitäten selbst (Plattform sip_homepbx). */
-const VERSION = "0.26.0";
+const VERSION = "0.27.0";
 const DOMAIN = "sip_homepbx";
 const TABS = [
   ["home", "Übersicht", "mdi:phone"],
@@ -300,7 +300,7 @@ ${e.dnd ? `<label class="dnd">Nicht stören <span class="sw ${down ? "dis" : ""}
   }
 
   _calls() {
-    const all = this._attr("call_log", "anrufe").map((c, i) => ({ ...c, _i: i, _d: new Date(c.zeit) }));
+    const all = this._attr("call_log", "anrufe").map((c) => ({ ...c, _d: new Date(c.zeit) }));
     all.sort((a, b) => b._d - a._d);
     const missedN = all.filter((c) => c.richtung === "verpasst").length;
     const list = this._filter === "missed" ? all.filter((c) => c.richtung === "verpasst") : all;
@@ -311,14 +311,15 @@ ${e.dnd ? `<label class="dnd">Nicht stören <span class="sw ${down ? "dis" : ""}
       let day = days[days.length - 1];
       if (!day || day.k !== k) { day = { k, label: isNaN(c._d) ? "" : this._dayLabel(c._d), items: [] }; days.push(day); }
       const last = day.items[day.items.length - 1];
-      if (last && last.richtung === c.richtung && (last.nummer || "") === (c.nummer || "") && (last.name || "") === (c.name || "")) last.n++;
-      else day.items.push({ ...c, n: 1 });
+      if (last && last.richtung === c.richtung && (last.nummer || "") === (c.nummer || "") && (last.name || "") === (c.name || "")) { last.n++; last.times.push(c.zeit); }
+      else day.items.push({ ...c, n: 1, times: [c.zeit] });
     }
     let h = `<div><div class="chipsel" style="margin-bottom:10px"><button class="ghost ${this._filter === "all" ? "on" : ""}" data-a="filter" data-v="all">Alle</button><button class="ghost ${this._filter === "missed" ? "on" : ""}" data-a="filter" data-v="missed">Verpasst${missedN ? " · " + missedN : ""}</button></div>`;
     h += `<h3><ha-icon icon="mdi:phone-log"></ha-icon>Letzte Anrufe</h3><div class="sec">`;
     const flat = days.reduce((n, d) => n + d.items.length, 0);
     if (!flat) h += `<div class="empty">${this._filter === "missed" ? "Keine verpassten Anrufe." : "Noch keine Anrufe."}</div>`;
     let shown = 0, more = false;
+    this._rows = [];
     for (const d of days) {
       if (shown >= this._lim) { more = true; break; }
       h += `<div class="day">${esc(d.label)}</div>`;
@@ -330,12 +331,12 @@ ${e.dnd ? `<label class="dnd">Nicht stören <span class="sw ${down ? "dis" : ""}
         const title = c.name || (known ? c.nummer : "Unbekannt");
         const dur = c.dauer ? ` · ${Math.floor(c.dauer / 60)}:${String(c.dauer % 60).padStart(2, "0")}` : "";
         const sub = `${c.n > 1 ? "zuletzt " : ""}${esc(this._fmtTime(c.zeit))}${c.name && known ? " · " + esc(c.nummer) : ""}${c.nebenstelle ? " · NSt " + esc(c.nebenstelle) : ""}${c.n > 1 ? "" : dur}`;
-        h += `<div class="row ${known ? "tap" : ""}" ${known ? `data-a="callmenu" data-v="${c._i}"` : ""}><ha-icon icon="${ic}" style="color:${col}"></ha-icon><div class="t"><b>${esc(title)}${c.n > 1 ? ` · ${c.n}×` : ""}</b><small>${sub}</small></div></div>`;
+        h += `<div class="row tap" data-a="callmenu" data-v="${this._rows.push(c) - 1}"><ha-icon icon="${ic}" style="color:${col}"></ha-icon><div class="t"><b>${esc(title)}${c.n > 1 ? ` · ${c.n}×` : ""}</b><small>${sub}</small></div></div>`;
       }
     }
     h += `</div>`;
-    if (more) h += `<div class="btns" style="margin-top:8px"><button class="ghost" data-a="more">Mehr anzeigen</button></div>`;
-    h += `${flat ? `<div class="empty" style="padding:6px 2px 0">Anruf antippen: zurückrufen, Kontakt speichern oder sperren.</div>` : ""}</div>`;
+    if (all.length) h += `<div class="btns" style="margin-top:8px">${more ? `<button class="ghost" data-a="more">Mehr anzeigen</button>` : ""}<button class="ghost danger" data-a="clearlog">Anrufe löschen</button></div>`;
+    h += `${flat ? `<div class="empty" style="padding:6px 2px 0">Anruf antippen: zurückrufen, Kontakt speichern, sperren oder löschen.</div>` : ""}</div>`;
     const book = this._attr("phonebook", "eintraege");
     h += `<div><h3 class="fold ${this._open.book ? "open" : ""}" data-a="fold" data-v="book"><ha-icon icon="mdi:book-account"></ha-icon>Telefonbuch<span class="n">${book.length}</span><ha-icon class="chev" icon="mdi:chevron-down"></ha-icon></h3>`;
     if (this._open.book) {
@@ -482,6 +483,7 @@ ${playing ? `<div data-audio="${esc(m.id)}" style="width:100%"></div>` : ""}</di
         }, { busy: "Wird gelöscht …" }); break;
       case "qr": await this._svc("create_qr", { extension: v, validity: "10m" }); break;
       case "clearqr": await this._svc("clear_qr", {}); break;
+      case "clearlog": this._clearLog(); break;
       case "callmenu": this._callMenu(Number(v)); break;
       case "addcontact": this._dialog("Kontakt speichern", [{ label: "Name", req: 1 }, { label: "Rufnummer", type: "tel", req: 1 }], "Speichern", ([n, r]) => this._svc("phonebook_set", { name: n, number: r }), { busy: "Wird gespeichert …" }); break;
       case "delcontact": if (await this._confirm("Kontakt löschen?", `${el.dataset.n} (${v}) wird aus dem Telefonbuch entfernt.`, "Löschen")) await this._svc("phonebook_remove", { name_or_number: v }); break;
@@ -494,15 +496,37 @@ ${playing ? `<div data-audio="${esc(m.id)}" style="width:100%"></div>` : ""}</di
   }
 
   _callMenu(i) {
-    const c = this._attr("call_log", "anrufe")[i];
-    if (!c || !hasNumber(c.nummer)) return;
-    this._sheet(`<h3>${esc(c.name || c.nummer)}</h3><p>${esc(c.nummer)}</p>
-<button id="m1">Zurückrufen</button><button class="ghost" id="m2">Kontakt speichern</button><button class="ghost danger" id="m3">Nummer sperren</button><button class="ghost" id="m0">Schließen</button>`, (dlg, close) => {
+    const c = (this._rows || [])[i];
+    if (!c) return;
+    const known = hasNumber(c.nummer), title = c.name || (known ? c.nummer : "Unbekannt");
+    this._sheet(`<h3>${esc(title)}${c.n > 1 ? ` · ${c.n}×` : ""}</h3><p>${known ? esc(c.nummer) : "Ohne Rufnummer, daher kein Rückruf möglich."}</p>
+${known ? `<button id="m1">Zurückrufen</button><button class="ghost" id="m2">Kontakt speichern</button><button class="ghost danger" id="m3">Nummer sperren</button>` : ""}<button class="ghost danger" id="m4">Aus der Liste löschen${c.n > 1 ? ` (${c.n} Anrufe)` : ""}</button><button class="ghost" id="m0">Schließen</button>`, (dlg, close) => {
       dlg.querySelector("#m0").onclick = close;
+      const once = (id, busy, run) => {
+        const b = dlg.querySelector(id), old = b.textContent;
+        b.onclick = async () => { if (b.disabled) return; b.disabled = true; b.textContent = busy; if (await run()) close(); else { b.disabled = false; b.textContent = old; } };
+      };
+      once("#m4", "Wird gelöscht …", () => this._svc("call_log_delete", { time: c.times.join(",") }));
+      if (!known) return;
       dlg.querySelector("#m1").onclick = () => { close(); this._dialog("Anrufen", [{ label: "Von Nebenstelle", type: "ext", value: this._extensions().find((x) => x.state === "idle")?.num, req: 1 }, { label: "Rufnummer", type: "tel", value: c.nummer, req: 1 }], "Anrufen", ([x, n]) => this._svc("call", { extension: x, number: n }), { busy: "Wird gewählt …", contacts: true }); };
       dlg.querySelector("#m2").onclick = () => { close(); this._dialog("Kontakt speichern", [{ label: "Name", value: c.name || "", req: 1 }, { label: "Rufnummer", type: "tel", value: c.nummer, req: 1 }], "Speichern", ([n, r]) => this._svc("phonebook_set", { name: n, number: r }), { busy: "Wird gespeichert …" }); };
-      const b = dlg.querySelector("#m3");
-      b.onclick = async () => { if (b.disabled) return; b.disabled = true; b.textContent = "Wird gesperrt …"; if (await this._svc("block_add", { number: c.nummer })) close(); else { b.disabled = false; b.textContent = "Nummer sperren"; } };
+      once("#m3", "Wird gesperrt …", () => this._svc("block_add", { number: c.nummer }));
+    });
+  }
+
+  /* Anrufliste löschen: erst die Art wählen, dann bestätigen */
+  _clearLog() {
+    const all = this._attr("call_log", "anrufe");
+    const kinds = [["missed", "Verpasste", "verpasst"], ["incoming", "Angenommene", "eingehend"], ["outgoing", "Ausgehende", "ausgehend"], ["internal", "Interne", "intern"], ["all", "Alle", null]]
+      .map(([k, l, r]) => ({ k, l, n: r ? all.filter((c) => c.richtung === r).length : all.length }))
+      .filter((x) => x.n);
+    this._sheet(`<h3>Anrufe löschen</h3><p>Welche Anrufe sollen aus der Liste verschwinden?</p>${kinds.map((x) => `<button class="ghost danger" data-k="${x.k}">${x.l} · ${x.n}</button>`).join("")}<button class="ghost" id="c0">Abbrechen</button>`, (dlg, close) => {
+      dlg.querySelector("#c0").onclick = close;
+      dlg.querySelectorAll("[data-k]").forEach((b) => b.onclick = async () => {
+        const x = kinds.find((y) => y.k === b.dataset.k);
+        close();
+        if (await this._confirm(`${x.l} Anrufe löschen?`, `${x.n} ${x.n === 1 ? "Eintrag wird" : "Einträge werden"} endgültig aus der Anrufliste gelöscht.`, "Löschen")) await this._svc("call_log_delete", { type: x.k, confirm: true });
+      });
     });
   }
 

@@ -162,3 +162,19 @@ doorbell:
       default: false
       selector:
         boolean:
+call_log_delete:
+  fields:
+    type:
+      example: missed
+      selector:
+        select:
+          translation_key: call_log_type
+          options: [all, missed, incoming, outgoing, internal]
+    time:
+      example: "2026-12-24T07:15:00+01:00"
+      selector:
+        text:
+    confirm:
+      default: false
+      selector:
+        boolean:
