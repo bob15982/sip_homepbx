@@ -1,5 +1,5 @@
 /* SIP HomePBX – Telefon-Karte für das Dashboard. Findet die Entitäten selbst (Plattform sip_homepbx). */
-const VERSION = "0.29.1";
+const VERSION = "0.29.2";
 const DOMAIN = "sip_homepbx";
 const TABS = [
   ["home", "Übersicht", "mdi:phone"],
@@ -618,7 +618,7 @@ ${known ? `<button id="m1">Zurückrufen</button><button class="ghost" id="m2">Ko
     const d = this.shadowRoot.querySelector("#ph"), p = this._phone, call = p && p.call;
     if (!d.classList.contains("on")) return;
     const view = call ? `${call.phase}|${call.muted}|${this._phKeys ? 1 : 0}` : "dial";
-    const line = call ? this._callLine(call) : !p || p.reg === "connecting" ? "Verbinde mit der Anlage …" : p.reg === "ready" || !p.ringHere ? "Bereit" : "Anlage gerade nicht erreichbar";
+    const line = call ? this._callLine(call) : p && p.outdated ? "Neue Version: bitte Seite neu laden" : !p || p.reg === "connecting" ? "Verbinde mit der Anlage …" : p.reg === "ready" || !p.ringHere ? "Bereit" : "Anlage gerade nicht erreichbar";
     if (view !== this._phView) {
       this._phView = view;
       d.innerHTML = `<div class="box ph">${call ? this._callHtml(call) : this._dialHtml()}</div>`;

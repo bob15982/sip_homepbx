@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 import aiohttp
@@ -27,6 +28,9 @@ if TYPE_CHECKING:
     from .coordinator import PbxCoordinator
 
 _LOGGER = logging.getLogger(__name__)
+CARD_VERSION = "0.29.2"
+FRONTEND = Path(__file__).parent / "frontend"
+FRONTEND_FILES = ("sip-homepbx-card.js", "sip-homepbx-phone.js", "jssip.min.js")
 PROTOCOL = "sip"
 MAX_MESSAGE = 65536
 
@@ -43,6 +47,7 @@ def async_register(hass: HomeAssistant) -> None:
     """Melde Befehl und Adresse einmalig an."""
     websocket_api.async_register_command(hass, _ws_webphone)
     hass.http.register_view(SipProxyView())
+    hass.http.register_view(FrontendView())
 
 
 @websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/webphone"})
@@ -58,8 +63,24 @@ def _ws_webphone(
         return
     connection.send_result(
         msg["id"],
-        {"available": True, "extension": web_ext[0], "password": web_ext[1]},
+        {"available": True, "extension": web_ext[0], "password": web_ext[1], "version": CARD_VERSION},
     )
+
+
+class FrontendView(HomeAssistantView):
+    """Dateien der Karte. Browser müssen jedes Mal nachfragen, damit Updates sofort ankommen."""
+
+    url = f"/{DOMAIN}/{{name}}"
+    name = f"{DOMAIN}:frontend"
+    requires_auth = False
+
+    async def get(self, request: web.Request, name: str) -> web.StreamResponse:
+        if name not in FRONTEND_FILES:
+            return web.Response(status=404)
+        return web.FileResponse(
+            FRONTEND / name,
+            headers={"Cache-Control": "no-cache", "Content-Type": "text/javascript"},
+        )
 
 
 class SipProxyView(HomeAssistantView):

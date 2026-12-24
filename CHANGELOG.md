@@ -1,5 +1,8 @@
 # Änderungen
 
+## 0.29.2
+- Behoben: Nach einem Update konnte der Browser weiter die alte Telefon-Karte benutzen. Die Dateien werden jetzt bei jedem Laden geprüft. Ist eine Seite noch von vor dem Update offen, steht im Hörer ein Hinweis zum Neuladen.
+
 ## 0.29.1
 - Behoben: "Anrufen" im Browser blieb auf Handys mit mehreren Netzwerken (WLAN, Mobilfunk, VPN) bei "Wird gewählt" hängen. Die Anfrage war für die Anlage zu groß und wird jetzt gekürzt. Gilt auch für das Annehmen von Anrufen.
 

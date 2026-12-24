@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from datetime import timedelta
 import logging
-from pathlib import Path
 import re
 from typing import Any
 
@@ -16,7 +15,6 @@ from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.components.frontend import add_extra_js_url
-from homeassistant.components.http import StaticPathConfig
 from homeassistant.components.http.auth import async_sign_path
 from homeassistant.helpers.network import get_url
 from homeassistant.helpers.typing import ConfigType
@@ -44,10 +42,8 @@ from .coordinator import PbxCoordinator
 from .notifier import async_notify_call
 from .provision import ProvisionStore, ProvisionView, async_create_qr
 from .voicemail import VoicemailView, async_speech_file
-from .webphone import async_register as async_register_webphone
+from .webphone import CARD_VERSION, async_register as async_register_webphone
 from .watcher import ExtensionWatcher
-
-CARD_VERSION = "0.29.1"
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -413,13 +409,6 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
 
     # Telefon-Karte für das Dashboard (wird auf jeder Seite nachgeladen, keine Ressource nötig)
     async_register_webphone(hass)
-    frontend = Path(__file__).parent / "frontend"
-    await hass.http.async_register_static_paths(
-        [
-            StaticPathConfig(f"/{DOMAIN}/{name}", str(frontend / name), False)
-            for name in ("sip-homepbx-card.js", "sip-homepbx-phone.js", "jssip.min.js")
-        ]
-    )
     add_extra_js_url(hass, f"/{DOMAIN}/sip-homepbx-card.js?v={CARD_VERSION}")
     return True
 

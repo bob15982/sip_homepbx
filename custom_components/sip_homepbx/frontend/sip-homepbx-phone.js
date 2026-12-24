@@ -106,6 +106,8 @@ class Phone {
       if (gen !== this._gen) return;
       if (!info.available) { this._setReg("off"); this._retry(20000); return; }
       this.ext = info.extension;
+      // Alter Tab nach einem Update: Hinweis im Hörer
+      this.outdated = !!info.version && VER !== `?v=${info.version}`;
       const JsSIP = mod; if (JsSIP.debug && JsSIP.debug.disable) JsSIP.debug.disable();
       const ua = new JsSIP.UA({
         sockets: [new HaSocket(this)], uri: `sip:${info.extension}@${HOST}`, password: info.password, display_name: "Dashboard",
