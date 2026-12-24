@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.28.1
+- Behoben: Fenster der Telefon-Karte öffnen sich immer am unteren Bildschirmrand, nicht mehr am Ende der Karte. Fehlermeldungen erscheinen auch im offenen Fenster.
+- Verbessert: Der Mikrofon-Test zeigt die Ergebnisse als Liste statt als Kästen, die wie Knöpfe aussehen. Ist die Adresse nicht sicher, öffnet ein Knopf die sichere Adresse im Browser.
+
 ## 0.28.0
 - Neu: "Mikrofon testen" in der Telefon-Karte unter Einstellungen. Zeigt, ob das Gerät im Dashboard telefonieren könnte (Vorbereitung für das Telefonieren ohne SIP-App). Der Ton bleibt auf dem Gerät.
 

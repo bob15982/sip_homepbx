@@ -46,7 +46,7 @@ from .provision import ProvisionStore, ProvisionView, async_create_qr
 from .voicemail import VoicemailView, async_speech_file
 from .watcher import ExtensionWatcher
 
-CARD_VERSION = "0.28.0"
+CARD_VERSION = "0.28.1"
 
 _LOGGER = logging.getLogger(__name__)
 

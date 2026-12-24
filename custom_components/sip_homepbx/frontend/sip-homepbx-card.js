@@ -1,5 +1,5 @@
 /* SIP HomePBX – Telefon-Karte für das Dashboard. Findet die Entitäten selbst (Plattform sip_homepbx). */
-const VERSION = "0.28.0";
+const VERSION = "0.28.1";
 const DOMAIN = "sip_homepbx";
 const TABS = [
   ["home", "Übersicht", "mdi:phone"],
@@ -182,7 +182,8 @@ textarea{resize:vertical}
 .sw i:after{content:"";position:absolute;left:3px;top:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:.2s;box-shadow:0 1px 3px rgba(0,0,0,.3)}
 .sw input:checked+i{background:var(--acc)}.sw input:checked+i:after{transform:translateX(18px)}
 .qr{text-align:center;padding:14px;border-radius:20px;background:var(--g);box-shadow:inset 0 0 0 1px var(--ln)}.qr img{width:240px;max-width:90%;background:#fff;padding:8px;border-radius:12px;margin:8px 0}
-#dlg{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;align-items:flex-end;justify-content:center;z-index:99;-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)}
+#dlg::backdrop{background:none}
+#dlg{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;color:inherit;box-sizing:border-box;background:rgba(0,0,0,.55);display:none;align-items:flex-end;justify-content:center;z-index:99;-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)}
 #dlg.on{display:flex}
 .box{background:var(--card,var(--bg,var(--card-background-color)));background-image:linear-gradient(var(--g),var(--g));color:var(--tx);border-radius:30px 30px 0 0;padding:20px 18px calc(22px + env(safe-area-inset-bottom));width:min(100vw,520px);max-height:90vh;overflow:auto;display:flex;flex-direction:column;gap:12px;box-shadow:inset 0 0 0 1px var(--ln)}
 .box h3{margin:0;font-size:1.2rem}
@@ -192,7 +193,7 @@ textarea{resize:vertical}
 audio{width:100%}
 .pick{display:flex;flex-wrap:wrap;gap:6px}.pick button{min-height:36px;padding:6px 12px;font-size:.82rem;border-radius:999px}
 </style>
-<div id="stat"></div><div class="tabs" id="tabs"></div><div id="main"></div><div id="dlg"></div>`;
+<div id="stat"></div><div class="tabs" id="tabs"></div><div id="main"></div><dialog id="dlg"></dialog>`;
     this.shadowRoot.addEventListener("click", (e) => this._click(e));
     this.shadowRoot.addEventListener("change", (e) => this._change(e));
     this.shadowRoot.addEventListener("focusout", () => setTimeout(() => {
@@ -403,6 +404,13 @@ ${playing ? `<div data-audio="${esc(m.id)}" style="width:100%"></div>` : ""}</di
     catch (err) { this._toast(err && err.message ? err.message : String(err)); return false; }
   }
   _toast(msg) {
+    // Bei offenem Fenster die Meldung auch dort zeigen, sonst läge sie dahinter
+    const box = this.shadowRoot.querySelector("#dlg.on .box");
+    if (box) {
+      let err = box.querySelector(".err");
+      if (!err) { err = document.createElement("div"); err.className = "err"; box.insertBefore(err, box.querySelector(".btns") || null); }
+      err.textContent = msg;
+    }
     this.dispatchEvent(new CustomEvent("hass-notification", { detail: { message: msg }, bubbles: true, composed: true }));
   }
   _extOptions(sel, ph) {
@@ -414,7 +422,10 @@ ${playing ? `<div data-audio="${esc(m.id)}" style="width:100%"></div>` : ""}</di
     const dlg = this.shadowRoot.querySelector("#dlg");
     dlg.innerHTML = `<div class="box">${html}</div>`;
     dlg.classList.add("on");
-    const close = () => { dlg.classList.remove("on"); dlg.innerHTML = ""; if (onClose) onClose(); };
+    // showModal: liegt immer über der ganzen Seite, auch wenn die Karte in einem Rahmen steckt
+    if (!dlg.open) dlg.showModal();
+    const close = () => { dlg.classList.remove("on"); if (dlg.open) dlg.close(); dlg.innerHTML = ""; if (onClose) onClose(); };
+    dlg.oncancel = (e) => { e.preventDefault(); close(); };
     dlg.onclick = (e) => { if (e.target === dlg) close(); };
     bind(dlg, close);
     return close;
@@ -519,20 +530,23 @@ ${known ? `<button id="m1">Zurückrufen</button><button class="ghost" id="m2">Ko
   _micTest() {
     const secure = window.isSecureContext, api = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia), rtc = !!window.RTCPeerConnection;
     const ext = this._hass.config && this._hass.config.external_url;
-    const line = (ok, t) => `<div class="row"><span class="dot ${ok ? "ok" : "bad"}"></span><div class="t">${t}</div></div>`;
+    const line = (ok, t) => `<div style="display:flex;gap:12px;align-items:center;padding:6px 2px"><span class="dot ${ok ? "ok" : "bad"}"></span><div class="t">${t}</div></div>`;
+    const alt = !api && !secure && ext && ext.startsWith("https://") ? ext.replace(/\/$/, "") : "";
     let stream = null, ctx = null, timer = null, closed = false;
     const stop = () => {
       clearInterval(timer); timer = null;
       if (stream) { stream.getTracks().forEach((t) => t.stop()); stream = null; }
       if (ctx) { ctx.close().catch(() => {}); ctx = null; }
     };
-    this._sheet(`<h3>Mikrofon testen</h3><p>Prüft, ob du auf diesem Gerät im Dashboard telefonieren könntest. Es wird nichts gespeichert oder gesendet.</p><div class="sec">
-${line(secure, `<b>Verbindung</b><small>${esc(location.origin)} · ${secure ? "sicher" : "nicht sicher"}</small>`)}
-${line(api, `<b>Mikrofon-Zugriff</b><small>${api ? "wird angeboten" : "wird hier nicht angeboten"}</small>`)}
-${line(rtc, `<b>Telefonie-Technik (WebRTC)</b><small>${rtc ? "vorhanden" : "fehlt"}</small>`)}</div>
-<div id="mres">${api ? "" : `<p>Das Mikrofon ist über diese Adresse gesperrt.${!secure && ext && ext.startsWith("https://") ? ` Öffne Home Assistant über <b>${esc(ext)}</b> und teste noch einmal.` : ""}</p>`}</div>
-<div class="btns">${api ? `<button id="mgo">Test starten</button>` : ""}<button class="ghost" id="mno">Schließen</button></div>`, (dlg, close) => {
+    this._sheet(`<h3>Mikrofon testen</h3><p>Prüft, ob du auf diesem Gerät im Dashboard telefonieren könntest. Es wird nichts gespeichert oder gesendet.</p><div>
+${line(secure, `<b>Verbindung</b><br><small>${esc(location.origin)} · ${secure ? "sicher" : "nicht sicher"}</small>`)}
+${line(api, `<b>Mikrofon-Zugriff</b><br><small>${api ? "wird angeboten" : "wird hier nicht angeboten"}</small>`)}
+${line(rtc, `<b>Telefonie-Technik (WebRTC)</b><br><small>${rtc ? "vorhanden" : "fehlt"}</small>`)}</div>
+<div id="mres">${api ? "" : `<p>Das Mikrofon ist über diese Adresse gesperrt.${alt ? ` Über <b>${esc(alt)}</b> sollte es gehen. Dafür muss dieses Gerät die Adresse erreichen (zum Beispiel mit eingeschaltetem VPN).` : ""}</p>`}</div>
+<div class="btns">${api ? `<button id="mgo">Test starten</button>` : alt ? `<button id="mopen">Sichere Adresse im Browser öffnen</button>` : ""}<button class="ghost" id="mno">Schließen</button></div>`, (dlg, close) => {
       dlg.querySelector("#mno").onclick = close;
+      const open = dlg.querySelector("#mopen");
+      if (open) open.onclick = () => window.open(alt + location.pathname, "_blank", "noopener");
       const go = dlg.querySelector("#mgo"), res = dlg.querySelector("#mres");
       if (!go) return;
       go.onclick = async () => {
