@@ -1,5 +1,13 @@
 # Änderungen
 
+## 0.29.0
+- Neu: Telefonieren direkt im Browser, ohne SIP-App. "Anrufen" in der Telefon-Karte öffnet einen Hörer mit Wählfeld und Telefonbuch. Während des Gesprächs: Auflegen, Stummschalten, Zifferntasten.
+- Neu: Ist die Adresse nicht sicher (zum Beispiel http in der Home-Assistant-App), öffnet "Anrufen" zuerst die sichere Adresse im Browser und dort gleich das Wählfeld. Dafür muss unter Einstellungen, System, Netzwerk eine externe https-Adresse eingetragen sein. Sonst wird wie bisher über eine Nebenstelle gewählt.
+- Neu: Anrufe im Browser annehmen, solange die Seite mit der Karte offen ist. Je Gerät abschaltbar unter Einstellungen, "Anrufe hier annehmen".
+- Geändert: "Zurückrufen" in der Anrufliste nutzt ebenfalls den Hörer. Über ein anderes Telefon wählen geht weiter mit "Von hier wählen" oder im Hörer unten.
+- Braucht die Asterisk-App ab Version 0.15.0. Alles andere läuft auch mit 0.14.0 weiter.
+- Enthält JsSIP 3.15.1 (MIT-Lizenz).
+
 ## 0.28.1
 - Behoben: Fenster der Telefon-Karte öffnen sich immer am unteren Bildschirmrand, nicht mehr am Ende der Karte. Fehlermeldungen erscheinen auch im offenen Fenster.
 - Verbessert: Der Mikrofon-Test zeigt die Ergebnisse als Liste statt als Kästen, die wie Knöpfe aussehen. Ist die Adresse nicht sicher, öffnet ein Knopf die sichere Adresse im Browser.

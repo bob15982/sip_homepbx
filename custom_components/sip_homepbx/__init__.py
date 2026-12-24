@@ -35,8 +35,8 @@ from .const import (
     EVENTS_APP,
     PLATFORMS,
     REFRESH_EVENTS,
-    REQUIRED_APP_VERSION,
     RESERVED_NUMBERS,
+    RING_APP_VERSION,
     STATE_IDLE,
     STATE_OFFLINE,
 )
@@ -44,9 +44,10 @@ from .coordinator import PbxCoordinator
 from .notifier import async_notify_call
 from .provision import ProvisionStore, ProvisionView, async_create_qr
 from .voicemail import VoicemailView, async_speech_file
+from .webphone import async_register as async_register_webphone
 from .watcher import ExtensionWatcher
 
-CARD_VERSION = "0.28.1"
+CARD_VERSION = "0.29.0"
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -291,7 +292,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
             raise ServiceValidationError(
                 translation_domain=DOMAIN, translation_key="tts_failed"
             )
-        all_devices = coordinator.has_app(REQUIRED_APP_VERSION)
+        all_devices = coordinator.has_app(RING_APP_VERSION)
         try:
             for ext in targets:
                 variables = {"ANN_FILE": file}
@@ -318,11 +319,11 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     async def doorbell_service(call: ServiceCall) -> None:
         """Türklingel: Telefone klingeln lassen, Text abspielen, gedrückte Ziffer melden."""
         coordinator = _coordinator()
-        if not coordinator.has_app(REQUIRED_APP_VERSION):
+        if not coordinator.has_app(RING_APP_VERSION):
             raise ServiceValidationError(
                 translation_domain=DOMAIN,
                 translation_key="app_outdated",
-                translation_placeholders={"version": REQUIRED_APP_VERSION},
+                translation_placeholders={"version": RING_APP_VERSION},
             )
         wanted = re.findall(r"\d+", str(call.data.get("extension") or ""))
         ignore_dnd = bool(call.data.get("ignore_dnd"))
@@ -411,9 +412,13 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     hass.http.register_view(ProvisionView())
 
     # Telefon-Karte für das Dashboard (wird auf jeder Seite nachgeladen, keine Ressource nötig)
-    card = Path(__file__).parent / "frontend" / "sip-homepbx-card.js"
+    async_register_webphone(hass)
+    frontend = Path(__file__).parent / "frontend"
     await hass.http.async_register_static_paths(
-        [StaticPathConfig(f"/{DOMAIN}/sip-homepbx-card.js", str(card), False)]
+        [
+            StaticPathConfig(f"/{DOMAIN}/{name}", str(frontend / name), False)
+            for name in ("sip-homepbx-card.js", "sip-homepbx-phone.js", "jssip.min.js")
+        ]
     )
     add_extra_js_url(hass, f"/{DOMAIN}/sip-homepbx-card.js?v={CARD_VERSION}")
     return True

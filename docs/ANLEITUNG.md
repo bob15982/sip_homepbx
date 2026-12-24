@@ -49,6 +49,15 @@ An einer Nebenstelle dürfen bis zu fünf Geräte angemeldet sein. Bei einem Anr
 
 **Sperren:** Ausland und teure Nummern (0900, 0137, 0190, 118...) sind gesperrt, bis du sie freigibst.
 
+### Im Browser telefonieren (ohne SIP-App)
+
+*Anrufen* in der Telefon-Karte öffnet den Hörer: Nummer eintippen oder einen Kontakt antippen.
+
+- Der Browser gibt das Mikrofon nur über eine sichere Adresse (https) frei. Ist die Karte über http geöffnet, öffnet *Anrufen* die externe https-Adresse aus den Netzwerk-Einstellungen von Home Assistant im Browser. Beim ersten Mal musst du dich dort anmelden und das Mikrofon erlauben.
+- Der Ton geht direkt zwischen Browser und Anlage. Unterwegs braucht das Gerät deshalb ein VPN ins Heimnetz (zum Beispiel WireGuard oder Tailscale). Nur die https-Adresse freizugeben reicht nicht.
+- Eingehende Anrufe klingeln im Browser, solange die Seite mit der Karte offen ist. Bei geschlossener Seite klingelt nichts. Ein- und ausschalten je Gerät: Einstellungen, *Anrufe hier annehmen*.
+- Alle Browser teilen sich eine eingebaute Nebenstelle (70, oder die nächste freie Nummer). Sie ist über diese Nummer auch intern erreichbar.
+
 ## 6. Funktionen
 
 - **Anrufbeantworter:** in der Karte unter Nachrichten. Für die gesprochene Standardansage unter Konfigurieren, *Meldungen bei Anrufen*, eine Sprachausgabe wählen. Ohne sie hört der Anrufer nur den Ton.
@@ -97,5 +106,6 @@ Tür öffnen: Jeder, der an einer klingelnden Nebenstelle abnimmt, kann die Ziff
 - **"Anlage nicht erreichbar":** Läuft die App? Nach einem Neustart dauert es etwa eine halbe Minute.
 - **Telefone sind nach einem Neustart der App offline:** Sie melden sich innerhalb von 5 Minuten von selbst wieder an.
 - **Besetztzeichen beim Wählen:** Ziel gesperrt (siehe Sperren) oder Nebenstelle nicht angemeldet.
+- **Im Browser kein Ton:** Unterwegs VPN einschalten. Unter Einstellungen in der Karte das *Mikrofon testen*.
 - **Ansage kommt nicht:** Sprachausgabe unter Konfigurieren, *Meldungen bei Anrufen*, wählen.
 - **Karte sieht alt aus:** Seite neu laden, in der App unter Einstellungen, Companion App, den Frontend-Cache leeren.

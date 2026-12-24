@@ -8,6 +8,7 @@
 
 - Anschluss an deinen Anbieter (Vorlagen für Deutsche Glasfaser, Telekom, 1&1, o2, sipgate, Vodafone, FRITZ!Box) oder jeden SIP-Anschluss
 - Telefon-Karte fürs Dashboard: Status, Anrufe, Nachrichten, Einstellungen
+- Telefonieren direkt im Browser, ohne SIP-App
 - Nebenstellen anlegen, auch für Personen aus Home Assistant, Handy einrichten per QR-Code (Linphone)
 - Anrufliste, Telefonbuch, Sperrliste, Nicht stören, Rufnummer unterdrücken
 - Anrufbeantworter mit Meldung und Abspielen im Browser
@@ -27,4 +28,4 @@ Siehe **[Anleitung](docs/ANLEITUNG.md)**. Kurz: App aus [sip_homepbx_app](https:
 
 Siehe [docs/ROADMAP.md](docs/ROADMAP.md). Änderungen: [CHANGELOG.md](CHANGELOG.md).
 
-Lizenz: Apache 2.0
+Lizenz: Apache 2.0. Enthält [JsSIP](https://jssip.net) (MIT).

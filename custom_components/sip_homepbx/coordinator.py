@@ -13,6 +13,7 @@ from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.debounce import Debouncer
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
+from homeassistant.util import dt as dt_util
 
 from . import diagnose
 from .notifier import async_notify_text
@@ -27,6 +28,7 @@ from .forward import ForwardSettings
 from .api import AriAuthError, AriClient, AriConnectionError
 from .const import (
     APP_VERSION_VARIABLE,
+    BOOT_SECONDS,
     REQUIRED_APP_VERSION,
     DIAL_FAIL_VARIABLE,
     DIAL_LOCK_LIMIT,
@@ -38,6 +40,8 @@ from .const import (
     REFRESH_DELAY_SECONDS,
     VOICEMAIL_TAG,
     VOICEMAIL_VARIABLE,
+    WEB_EXT_VARIABLE,
+    WEB_KEY_VARIABLE,
     SCAN_INTERVAL_SECONDS,
     STATE_IDLE,
     STATE_IN_CALL,
@@ -84,6 +88,8 @@ class PbxCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._label_age = 0
         self.app_version: tuple[int, ...] = ()
         self._app_checked: str | None = None
+        # Nebenstelle für das Telefonieren im Dashboard: (Nummer, Passwort)
+        self.web: tuple[str, str] | None = None
 
     async def _async_update_data(self) -> dict[str, Any]:
         try:
@@ -105,6 +111,9 @@ class PbxCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             return {"connected": False, "version": version, "extensions": {}, "trunks": {}, "trunk_reg": {}, "calls": 0}
         started = (info.get("status") or {}).get("startup_time")
         await self._async_check_app(started)
+        if not self.app_version and self._booting(started):
+            # Die Anlage lädt noch ihre Konfiguration: beim nächsten Mal wieder fragen
+            return {"connected": False, "version": version, "extensions": {}, "trunks": {}, "trunk_reg": {}, "calls": 0}
         await self.async_sync_forward()
         await self.async_sync_voicemail()
         await self.async_sync_rules()
@@ -119,6 +128,8 @@ class PbxCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                     endpoint.get("state") == "online"
                 )
                 continue
+            if self.web and ext == self.web[0]:
+                continue  # offene Dashboards sind keine festen Telefone
             if endpoint.get("state") != "online":
                 extensions[ext] = STATE_OFFLINE
             elif endpoint.get("channel_ids"):
@@ -152,6 +163,13 @@ class PbxCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         except ValueError:
             self.app_version = ()
         if self.has_app(REQUIRED_APP_VERSION):
+            try:
+                ext = await self.client.async_get_global(WEB_EXT_VARIABLE)
+                key = await self.client.async_get_global(WEB_KEY_VARIABLE)
+            except AriConnectionError:
+                self._app_checked = None
+                return
+            self.web = (ext, key) if ext and key else None
             ir.async_delete_issue(self.hass, DOMAIN, "app_outdated")
         elif "hassio" in self.hass.config.components:
             ir.async_create_issue(
@@ -163,6 +181,11 @@ class PbxCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 translation_key="app_outdated",
                 translation_placeholders={"version": REQUIRED_APP_VERSION},
             )
+
+    @staticmethod
+    def _booting(started: str | None) -> bool:
+        since = dt_util.parse_datetime(started) if started else None
+        return bool(since) and (dt_util.utcnow() - since).total_seconds() < BOOT_SECONDS
 
     def has_app(self, version: str) -> bool:
         """Hat die App mindestens diese Version?"""

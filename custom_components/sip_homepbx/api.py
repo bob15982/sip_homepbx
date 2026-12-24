@@ -38,6 +38,7 @@ class AriClient:
     ) -> None:
         self._session = session
         self._base = f"http://{host}:{port}/ari"
+        self.sip_ws_url = f"http://{host}:{port}/ws"
         self._auth = aiohttp.BasicAuth(username, password)
 
     async def _get(self, path: str) -> Any:

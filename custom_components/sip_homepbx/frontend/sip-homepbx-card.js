@@ -1,5 +1,5 @@
 /* SIP HomePBX – Telefon-Karte für das Dashboard. Findet die Entitäten selbst (Plattform sip_homepbx). */
-const VERSION = "0.28.1";
+const VERSION = "0.29.0";
 const DOMAIN = "sip_homepbx";
 const TABS = [
   ["home", "Übersicht", "mdi:phone"],
@@ -38,12 +38,15 @@ class SipHomepbxCard extends HTMLElement {
     this._config = config || {};
     if (!this._ready) this._build();
   }
+  connectedCallback() { if (this._hass) this._phoneInit(); }
+  disconnectedCallback() { if (this._phoneOff) { this._phoneOff(); this._phoneOff = null; } clearInterval(this._phTick); }
   getCardSize() { return 12; }
   getGridOptions() { return { columns: 12, min_columns: 6 }; }
 
   set hass(hass) {
     this._hass = hass;
     if (!this._ready) this._build();
+    if (this._phone) this._phone.hass = hass; else this._phoneInit();
     const sig = this._signature();
     if (sig === this._sig) return;
     this._sig = sig;
@@ -182,9 +185,20 @@ textarea{resize:vertical}
 .sw i:after{content:"";position:absolute;left:3px;top:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:.2s;box-shadow:0 1px 3px rgba(0,0,0,.3)}
 .sw input:checked+i{background:var(--acc)}.sw input:checked+i:after{transform:translateX(18px)}
 .qr{text-align:center;padding:14px;border-radius:20px;background:var(--g);box-shadow:inset 0 0 0 1px var(--ln)}.qr img{width:240px;max-width:90%;background:#fff;padding:8px;border-radius:12px;margin:8px 0}
-#dlg::backdrop{background:none}
-#dlg{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;color:inherit;box-sizing:border-box;background:rgba(0,0,0,.55);display:none;align-items:flex-end;justify-content:center;z-index:99;-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)}
-#dlg.on{display:flex}
+#dlg::backdrop,#ph::backdrop{background:none}
+#dlg,#ph{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;color:inherit;box-sizing:border-box;background:rgba(0,0,0,.55);display:none;align-items:flex-end;justify-content:center;z-index:99;-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)}
+#dlg.on,#ph.on{display:flex}
+.ph{align-items:stretch}
+.ph .top{display:flex;align-items:center;gap:10px}.ph .top h3{flex:1}
+.ph .num{font-size:1.5rem;text-align:center;letter-spacing:.02em;font-weight:600;min-height:56px;width:100%}
+.keys{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;max-width:320px;width:100%;margin:0 auto}
+.keys button{min-height:54px;font-size:1.35rem;border-radius:18px;padding:0}
+.ph .go{background:#1f8a4c;color:#fff;min-height:54px;font-size:1.05rem}
+.ph .off{background:#d9382a;color:#fff;min-height:54px;flex:1}
+.ph .who{text-align:center;padding:14px 0 4px}.ph .who b{display:block;font-size:1.5rem;letter-spacing:-.02em;overflow-wrap:anywhere}.ph .who span{display:block;color:var(--mt);margin-top:6px;font-size:1.05rem}
+.ph .btns button{flex:1}
+.ph .list{display:flex;flex-direction:column;gap:6px}
+.ph .row ha-icon{color:var(--ok)}
 .box{background:var(--card,var(--bg,var(--card-background-color)));background-image:linear-gradient(var(--g),var(--g));color:var(--tx);border-radius:30px 30px 0 0;padding:20px 18px calc(22px + env(safe-area-inset-bottom));width:min(100vw,520px);max-height:90vh;overflow:auto;display:flex;flex-direction:column;gap:12px;box-shadow:inset 0 0 0 1px var(--ln)}
 .box h3{margin:0;font-size:1.2rem}
 .box label{font-size:.78rem;color:var(--mt);display:block;margin-bottom:3px}
@@ -193,7 +207,7 @@ textarea{resize:vertical}
 audio{width:100%}
 .pick{display:flex;flex-wrap:wrap;gap:6px}.pick button{min-height:36px;padding:6px 12px;font-size:.82rem;border-radius:999px}
 </style>
-<div id="stat"></div><div class="tabs" id="tabs"></div><div id="main"></div><dialog id="dlg"></dialog>`;
+<div id="stat"></div><div class="tabs" id="tabs"></div><div id="main"></div><dialog id="dlg"></dialog><dialog id="ph"></dialog>`;
     this.shadowRoot.addEventListener("click", (e) => this._click(e));
     this.shadowRoot.addEventListener("change", (e) => this._change(e));
     this.shadowRoot.addEventListener("focusout", () => setTimeout(() => {
@@ -394,6 +408,7 @@ ${playing ? `<div data-audio="${esc(m.id)}" style="width:100%"></div>` : ""}</di
     }
     for (const e of ex) if (e.qr) h += `<div class="row"><div class="t"><b>${esc(e.num)}</b> ${esc(e.label)}<small>Handy per QR-Code einrichten</small></div><button class="sm ghost" data-a="qr" data-v="${esc(e.num)}" ${this._down_ ? "disabled" : ""}>QR-Code</button></div>`;
     h += `<div class="btns"><button class="ghost" data-a="addext" ${this._down_ ? "disabled" : ""}>Nebenstelle anlegen</button><button class="ghost danger" data-a="delext" ${this._down_ ? "disabled" : ""}>Nebenstelle löschen</button></div></div></div>
+${this._secure() ? `<div class="sec"><h3><ha-icon icon="mdi:cellphone-sound"></ha-icon>Dieses Gerät</h3><div class="row"><div class="t"><b>Anrufe hier annehmen</b><small style="white-space:normal">Klingelt im Browser, solange diese Seite offen ist</small></div><label class="sw"><input type="checkbox" data-a="ringhere" ${this._ringHere() ? "checked" : ""}><i></i></label></div></div>` : ""}
 <div class="btns"><button class="ghost" data-a="nav" data-v="/config/integrations/integration/sip_homepbx">Einrichten (Anschluss, Meldungen)</button><button class="ghost" data-a="nav" data-v="/config/app/7345af7c_sip_homepbx/logs">SIP-Protokoll</button><button class="ghost" data-a="mictest">Mikrofon testen</button></div>`;
     return h;
   }
@@ -484,7 +499,7 @@ ${playing ? `<div data-audio="${esc(m.id)}" style="width:100%"></div>` : ""}</di
       case "more": this._lim += PAGE; rerender(); break;
       case "fold": this._open[v] = !this._open[v]; rerender(); break;
       case "nav": history.pushState(null, "", v); window.dispatchEvent(new CustomEvent("location-changed")); break;
-      case "dial": this._dialog("Anrufen", [{ label: "Von Nebenstelle", type: "ext", value: v || first, req: 1 }, { label: "Rufnummer", type: "tel", req: 1 }], "Anrufen", ([x, n]) => this._svc("call", { extension: x, number: n }), { busy: "Wird gewählt …", contacts: true }); break;
+      case "dial": if (!v) { this._startCall(); break; } this._dialog("Anrufen", [{ label: "Von Nebenstelle", type: "ext", value: v || first, req: 1 }, { label: "Rufnummer", type: "tel", req: 1 }], "Anrufen", ([x, n]) => this._svc("call", { extension: x, number: n }), { busy: "Wird gewählt …", contacts: true }); break;
       case "hangup": await this._svc("hangup", { extension: v }); break;
       case "announce": this._dialog("Ansage sprechen", [{ label: "Text", type: "area", req: 1 }, { label: "Nebenstellen (leer = alle erreichbaren)" }], "Sprechen", ([t, x]) => this._svc("announce", { message: t, extension: x }), { busy: "Wird gesprochen …" }); break;
       case "addext": this._dialog("Nebenstelle anlegen", [{ label: "Nummer (2 bis 6 Ziffern)", type: "tel", req: 1 }, { label: "Bezeichnung (z. B. DECT)" }, { label: "Passwort (mindestens 8 Zeichen)", type: "password", req: 1 }], "Anlegen", ([n, l, p]) => this._svc("add_extension", { number: n, label: l, password: p, show_qr: true }), { busy: "Wird angelegt …", extra: `<p>Die App startet danach neu (ca. 30 Sekunden). Der QR-Code erscheint danach hier.</p>` }); break;
@@ -520,10 +535,139 @@ ${known ? `<button id="m1">Zurückrufen</button><button class="ghost" id="m2">Ko
       };
       once("#m4", "Wird gelöscht …", () => this._svc("call_log_delete", { time: c.times.join(",") }));
       if (!known) return;
-      dlg.querySelector("#m1").onclick = () => { close(); this._dialog("Anrufen", [{ label: "Von Nebenstelle", type: "ext", value: this._extensions().find((x) => x.state === "idle")?.num, req: 1 }, { label: "Rufnummer", type: "tel", value: c.nummer, req: 1 }], "Anrufen", ([x, n]) => this._svc("call", { extension: x, number: n }), { busy: "Wird gewählt …", contacts: true }); };
+      dlg.querySelector("#m1").onclick = () => { close(); this._startCall(c.nummer, true); };
       dlg.querySelector("#m2").onclick = () => { close(); this._dialog("Kontakt speichern", [{ label: "Name", value: c.name || "", req: 1 }, { label: "Rufnummer", type: "tel", value: c.nummer, req: 1 }], "Speichern", ([n, r]) => this._svc("phonebook_set", { name: n, number: r }), { busy: "Wird gespeichert …" }); };
       once("#m3", "Wird gesperrt …", () => this._svc("block_add", { number: c.nummer }));
     });
+  }
+
+  /* ---------- Hörer: telefonieren direkt im Browser ---------- */
+  _secure() { return !!(window.isSecureContext && navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.RTCPeerConnection); }
+  _ringHere() { if (this._phone) return this._phone.ringHere; try { return localStorage.getItem("sip_homepbx_ring") !== "off"; } catch { return true; } }
+  _safeUrl() {
+    const ext = this._hass.config && this._hass.config.external_url;
+    if (!ext || !ext.startsWith("https://")) return "";
+    const base = ext.replace(/\/$/, "");
+    return base === location.origin ? "" : base;
+  }
+  /* Anrufen: hier im Hörer, sonst über die sichere Adresse im Browser, sonst über eine Nebenstelle */
+  _startCall(number = "", now = false) {
+    const nr = String(number || "").replace(/[^\d+*#]/g, "");
+    if (this._secure()) { this._openPhone(nr); if (now && nr) this._dialHere(nr); return; }
+    const base = this._safeUrl();
+    if (base) { window.open(`${base}${location.pathname}?homepbx=dial${nr ? "#tel=" + encodeURIComponent(nr) : ""}`, "_blank", "noopener"); return; }
+    this._viaExtension(nr);
+  }
+  _viaExtension(number = "") {
+    this._dialog("Anrufen", [{ label: "Von Nebenstelle", type: "ext", value: this._extensions().find((x) => x.state === "idle")?.num, req: 1 }, { label: "Rufnummer", type: "tel", value: number, req: 1 }], "Anrufen", ([x, n]) => this._svc("call", { extension: x, number: n }), { busy: "Wird gewählt …", contacts: true });
+  }
+  async _phoneInit() {
+    if (this._phoneOff || !this.isConnected || !this._secure()) return;
+    this._phoneOff = () => {};
+    // Von der App hierher geschickt? Dann gleich das Wählfeld zeigen (gewählt wird erst auf Tippen)
+    const q = new URLSearchParams(location.search);
+    if (q.get("homepbx") === "dial") {
+      const nr = (/[#&]tel=([^&]*)/.exec(location.hash) || [])[1] || "";
+      q.delete("homepbx"); const rest = q.toString();
+      history.replaceState(history.state, "", location.pathname + (rest ? "?" + rest : ""));
+      let tel = ""; try { tel = decodeURIComponent(nr).replace(/[^\d+*#]/g, ""); } catch {}
+      this._openPhone(tel);
+    }
+    try {
+      const mod = await import(`/${DOMAIN}/sip-homepbx-phone.js?v=${VERSION}`);
+      if (!this.isConnected) { this._phoneOff = null; return; }
+      this._phone = mod.phone;
+      this._phoneOff = mod.phone.attach(() => this._phoneChanged(), this._hass);
+      this._phoneChanged();
+    } catch (err) { console.warn("SIP HomePBX:", err); this._phoneOff = null; }
+  }
+  _phoneChanged() {
+    const call = this._phone && this._phone.call, d = this.shadowRoot.querySelector("#ph"), open = d.classList.contains("on");
+    if (call && !open) { this._phAuto = true; this._openPhone(); return; }
+    if (!open) return;
+    if (!call && this._phAuto) { this._closePhone(); return; }
+    this._drawPhone();
+  }
+  async _dialHere(nr) {
+    for (let i = 0; i < 50 && !this._phone; i++) await new Promise((r) => setTimeout(r, 100));
+    if (!this._phone) { this._toast("Der Hörer konnte nicht geladen werden."); return; }
+    this._phAuto = false;
+    this._phone.dial(nr);
+  }
+  _closePhone() {
+    const d = this.shadowRoot.querySelector("#ph");
+    clearInterval(this._phTick); d.classList.remove("on"); if (d.open) d.close(); d.innerHTML = ""; this._phView = ""; this._phAuto = false;
+  }
+  _openPhone(number = "") {
+    const d = this.shadowRoot.querySelector("#ph");
+    this._phNum = number; this._phView = "";
+    d.classList.add("on"); if (!d.open) d.showModal();
+    const away = () => { if (!(this._phone && this._phone.call)) this._closePhone(); };
+    d.oncancel = (e) => { e.preventDefault(); away(); };
+    d.onclick = (e) => { if (e.target === d) away(); };
+    clearInterval(this._phTick);
+    this._phTick = setInterval(() => this._drawPhone(), 1000);
+    this._drawPhone();
+  }
+  _whoIs(call) {
+    const digits = (x) => String(x || "").replace(/\D/g, "").replace(/^0049|^49/, "0");
+    const hit = this._attr("phonebook", "eintraege").find((k) => digits(k.nummer) && digits(k.nummer) === digits(call.number)) || this._extensions().map((e) => ({ name: e.label || `Nebenstelle ${e.num}`, nummer: e.num })).find((k) => k.nummer === call.number);
+    return (hit && hit.name) || (call.name && call.name !== call.number && !/^anonym/i.test(call.name) ? call.name : "") || call.number || "Unbekannt";
+  }
+  _drawPhone() {
+    const d = this.shadowRoot.querySelector("#ph"), p = this._phone, call = p && p.call;
+    if (!d.classList.contains("on")) return;
+    const view = call ? `${call.phase}|${call.muted}|${this._phKeys ? 1 : 0}` : "dial";
+    const line = call ? this._callLine(call) : !p || p.reg === "connecting" ? "Verbinde mit der Anlage …" : p.reg === "ready" || !p.ringHere ? "Bereit" : "Anlage gerade nicht erreichbar";
+    if (view !== this._phView) {
+      this._phView = view;
+      d.innerHTML = `<div class="box ph">${call ? this._callHtml(call) : this._dialHtml()}</div>`;
+      if (call) this._bindCall(d, p); else { this._phKeys = false; this._bindDial(d); }
+    }
+    const st = d.querySelector("#pst"); if (st) st.textContent = line;
+  }
+  _callLine(c) {
+    if (c.phase === "active") { const s = Math.floor((Date.now() - c.since) / 1000); return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}${c.muted ? " · stumm" : ""}`; }
+    return { calling: "Wird gewählt …", alerting: "Es klingelt …", ringing: "Eingehender Anruf", connecting: "Verbinde …", ended: c.text || "Gespräch beendet" }[c.phase] || "";
+  }
+  _keysHtml() { return `<div class="keys">${"123456789*0#".split("").map((k) => `<button class="ghost" data-k="${k}">${k}</button>`).join("")}</div>`; }
+  _callHtml(c) {
+    const who = this._whoIs(c);
+    const head = `<div class="who"><b>${esc(who)}</b>${c.number && who !== c.number ? `<span>${esc(c.number)}</span>` : ""}<span id="pst"></span></div>`;
+    if (c.phase === "ended") return head;
+    if (c.phase === "ringing") return `${head}<div class="btns"><button class="off" id="pno">Ablehnen</button><button class="go" id="pyes">Annehmen</button></div>`;
+    return `${head}${c.phase === "active" ? `${this._phKeys ? this._keysHtml() : ""}<div class="btns"><button class="ghost" id="pmute">${c.muted ? "Ton wieder an" : "Stummschalten"}</button><button class="ghost" id="pkeys">${this._phKeys ? "Tasten ausblenden" : "Tasten"}</button></div>` : ""}<div class="btns"><button class="off" id="pend">Auflegen</button></div>`;
+  }
+  _bindCall(d, p) {
+    const on = (id, fn) => { const b = d.querySelector(id); if (b) b.onclick = fn; };
+    on("#pno", () => p.hangup()); on("#pend", () => p.hangup()); on("#pyes", () => p.answer()); on("#pmute", () => p.mute());
+    on("#pkeys", () => { this._phKeys = !this._phKeys; this._drawPhone(); });
+    d.querySelectorAll("[data-k]").forEach((b) => b.onclick = () => p.dtmf(b.dataset.k));
+  }
+  _dialHtml() {
+    return `<div class="top"><h3>Anrufen</h3><small id="pst" style="color:var(--mt)"></small></div>
+<input class="num" id="pnum" type="tel" inputmode="none" autocomplete="off" placeholder="Nummer" aria-label="Rufnummer" value="${esc(this._phNum || "")}">
+${this._keysHtml()}
+<div class="btns" style="max-width:320px;width:100%;margin:0 auto"><button class="ghost" id="pdel" aria-label="Letzte Ziffer löschen">Löschen</button><button class="go" id="pgo" style="flex:2">Anrufen</button></div>
+<label style="margin:6px 0 0">Telefonbuch</label><input class="w" id="pfind" type="text" placeholder="Name suchen" autocomplete="off"><div class="list" id="plist"></div>
+<div class="btns"><button class="ghost sm" id="pext">Über ein anderes Telefon anrufen</button><button class="ghost sm" id="pcls">Schließen</button></div>`;
+  }
+  _bindDial(d) {
+    const $ = (x) => d.querySelector(x), num = $("#pnum"), list = $("#plist"), find = $("#pfind");
+    const keep = () => { this._phNum = num.value; };
+    const book = this._attr("phonebook", "eintraege").map((k) => ({ n: k.name, r: k.nummer })).concat(this._extensions().filter((e) => e.state !== "offline" && e.state !== "unavailable").map((e) => ({ n: e.label || `Nebenstelle ${e.num}`, r: e.num, int: 1 })));
+    const fill = () => {
+      const f = find.value.trim().toLowerCase(), hits = book.map((k, i) => ({ ...k, i })).filter((k) => !f || k.n.toLowerCase().includes(f) || k.r.includes(f));
+      list.innerHTML = hits.map((k) => `<div class="row tap" role="button" tabindex="0" data-c="${k.i}"><div class="t"><b>${esc(k.n)}</b><small>${k.int ? "Nebenstelle " : ""}${esc(k.r)}</small></div><ha-icon icon="mdi:phone"></ha-icon></div>`).join("") || `<div class="empty">${f ? "Kein Treffer." : "Noch keine Kontakte gespeichert."}</div>`;
+      list.querySelectorAll("[data-c]").forEach((x) => { x.onclick = () => this._dialHere(book[Number(x.dataset.c)].r); x.onkeydown = (e) => { if (e.key === "Enter") x.onclick(); }; });
+    };
+    const go = () => { keep(); const nr = num.value.replace(/[^\d+*#]/g, ""); if (nr) this._dialHere(nr); else { $("#pst").textContent = "Bitte eine Nummer eingeben"; } };
+    num.oninput = keep; num.onkeydown = (e) => { if (e.key === "Enter") go(); };
+    d.querySelectorAll("[data-k]").forEach((b) => b.onclick = () => { num.value += b.dataset.k; keep(); });
+    $("#pdel").onclick = () => { num.value = num.value.slice(0, -1); keep(); };
+    $("#pgo").onclick = go; find.oninput = fill; fill();
+    $("#pcls").onclick = () => this._closePhone();
+    $("#pext").onclick = () => { const nr = num.value; this._closePhone(); this._viaExtension(nr); };
   }
 
   /* Prüft, ob dieses Gerät im Dashboard telefonieren könnte. Der Ton bleibt auf dem Gerät. */
@@ -618,6 +762,7 @@ ${line(rtc, `<b>Telefonie-Technik (WebRTC)</b><br><small>${rtc ? "vorhanden" : "
     const el = e.target.closest("[data-a]");
     if (!el) return;
     const id = el.dataset.id, a = el.dataset.a;
+    if (a === "ringhere") { if (this._phone) this._phone.ringHere = el.checked; return; }
     // Fehlgeschlagen: Meldung zeigen und den wirklichen Stand wieder anzeigen
     const fail = (err) => { this._toast((err && err.message) || String(err)); this._sig = ""; if (el.blur) el.blur(); this._pending = false; this._render(); };
     if (a === "toggle") await this._hass.callService("homeassistant", el.checked ? "turn_on" : "turn_off", { entity_id: id }).catch(fail);
