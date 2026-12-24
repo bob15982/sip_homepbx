@@ -1,5 +1,5 @@
 /* SIP HomePBX – Telefon-Karte für das Dashboard. Findet die Entitäten selbst (Plattform sip_homepbx). */
-const VERSION = "0.27.0";
+const VERSION = "0.28.0";
 const DOMAIN = "sip_homepbx";
 const TABS = [
   ["home", "Übersicht", "mdi:phone"],
@@ -393,7 +393,7 @@ ${playing ? `<div data-audio="${esc(m.id)}" style="width:100%"></div>` : ""}</di
     }
     for (const e of ex) if (e.qr) h += `<div class="row"><div class="t"><b>${esc(e.num)}</b> ${esc(e.label)}<small>Handy per QR-Code einrichten</small></div><button class="sm ghost" data-a="qr" data-v="${esc(e.num)}" ${this._down_ ? "disabled" : ""}>QR-Code</button></div>`;
     h += `<div class="btns"><button class="ghost" data-a="addext" ${this._down_ ? "disabled" : ""}>Nebenstelle anlegen</button><button class="ghost danger" data-a="delext" ${this._down_ ? "disabled" : ""}>Nebenstelle löschen</button></div></div></div>
-<div class="btns"><button class="ghost" data-a="nav" data-v="/config/integrations/integration/sip_homepbx">Einrichten (Anschluss, Meldungen)</button><button class="ghost" data-a="nav" data-v="/config/app/7345af7c_sip_homepbx/logs">SIP-Protokoll</button></div>`;
+<div class="btns"><button class="ghost" data-a="nav" data-v="/config/integrations/integration/sip_homepbx">Einrichten (Anschluss, Meldungen)</button><button class="ghost" data-a="nav" data-v="/config/app/7345af7c_sip_homepbx/logs">SIP-Protokoll</button><button class="ghost" data-a="mictest">Mikrofon testen</button></div>`;
     return h;
   }
 
@@ -483,6 +483,7 @@ ${playing ? `<div data-audio="${esc(m.id)}" style="width:100%"></div>` : ""}</di
         }, { busy: "Wird gelöscht …" }); break;
       case "qr": await this._svc("create_qr", { extension: v, validity: "10m" }); break;
       case "clearqr": await this._svc("clear_qr", {}); break;
+      case "mictest": this._micTest(); break;
       case "clearlog": this._clearLog(); break;
       case "callmenu": this._callMenu(Number(v)); break;
       case "addcontact": this._dialog("Kontakt speichern", [{ label: "Name", req: 1 }, { label: "Rufnummer", type: "tel", req: 1 }], "Speichern", ([n, r]) => this._svc("phonebook_set", { name: n, number: r }), { busy: "Wird gespeichert …" }); break;
@@ -512,6 +513,60 @@ ${known ? `<button id="m1">Zurückrufen</button><button class="ghost" id="m2">Ko
       dlg.querySelector("#m2").onclick = () => { close(); this._dialog("Kontakt speichern", [{ label: "Name", value: c.name || "", req: 1 }, { label: "Rufnummer", type: "tel", value: c.nummer, req: 1 }], "Speichern", ([n, r]) => this._svc("phonebook_set", { name: n, number: r }), { busy: "Wird gespeichert …" }); };
       once("#m3", "Wird gesperrt …", () => this._svc("block_add", { number: c.nummer }));
     });
+  }
+
+  /* Prüft, ob dieses Gerät im Dashboard telefonieren könnte. Der Ton bleibt auf dem Gerät. */
+  _micTest() {
+    const secure = window.isSecureContext, api = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia), rtc = !!window.RTCPeerConnection;
+    const ext = this._hass.config && this._hass.config.external_url;
+    const line = (ok, t) => `<div class="row"><span class="dot ${ok ? "ok" : "bad"}"></span><div class="t">${t}</div></div>`;
+    let stream = null, ctx = null, timer = null, closed = false;
+    const stop = () => {
+      clearInterval(timer); timer = null;
+      if (stream) { stream.getTracks().forEach((t) => t.stop()); stream = null; }
+      if (ctx) { ctx.close().catch(() => {}); ctx = null; }
+    };
+    this._sheet(`<h3>Mikrofon testen</h3><p>Prüft, ob du auf diesem Gerät im Dashboard telefonieren könntest. Es wird nichts gespeichert oder gesendet.</p><div class="sec">
+${line(secure, `<b>Verbindung</b><small>${esc(location.origin)} · ${secure ? "sicher" : "nicht sicher"}</small>`)}
+${line(api, `<b>Mikrofon-Zugriff</b><small>${api ? "wird angeboten" : "wird hier nicht angeboten"}</small>`)}
+${line(rtc, `<b>Telefonie-Technik (WebRTC)</b><small>${rtc ? "vorhanden" : "fehlt"}</small>`)}</div>
+<div id="mres">${api ? "" : `<p>Das Mikrofon ist über diese Adresse gesperrt.${!secure && ext && ext.startsWith("https://") ? ` Öffne Home Assistant über <b>${esc(ext)}</b> und teste noch einmal.` : ""}</p>`}</div>
+<div class="btns">${api ? `<button id="mgo">Test starten</button>` : ""}<button class="ghost" id="mno">Schließen</button></div>`, (dlg, close) => {
+      dlg.querySelector("#mno").onclick = close;
+      const go = dlg.querySelector("#mgo"), res = dlg.querySelector("#mres");
+      if (!go) return;
+      go.onclick = async () => {
+        if (go.disabled) return;
+        go.disabled = true; go.textContent = "Warte auf Erlaubnis …"; res.innerHTML = "";
+        try {
+          const got = await navigator.mediaDevices.getUserMedia({ audio: true });
+          if (closed) { got.getTracks().forEach((t) => t.stop()); return; }
+          stream = got;
+          ctx = new (window.AudioContext || window.webkitAudioContext)();
+          if (ctx.state === "suspended") await ctx.resume();
+          const an = ctx.createAnalyser(); an.fftSize = 1024;
+          ctx.createMediaStreamSource(stream).connect(an);
+          const buf = new Uint8Array(an.fftSize), end = Date.now() + 6000; let peak = 0;
+          go.textContent = "Bitte sprechen …";
+          res.innerHTML = `<p>Sprich jetzt ein paar Worte.</p><div style="height:14px;border-radius:7px;overflow:hidden;box-shadow:inset 0 0 0 1px var(--ln,rgba(128,128,128,.4))"><div id="mbar" style="height:100%;width:0;background:var(--ok);transition:width .1s"></div></div>`;
+          timer = setInterval(() => {
+            an.getByteTimeDomainData(buf);
+            const lvl = Math.max(...buf.map((v) => Math.abs(v - 128))) / 128;
+            peak = Math.max(peak, lvl);
+            const bar = dlg.querySelector("#mbar"); if (bar) bar.style.width = Math.min(100, lvl * 200) + "%";
+            if (Date.now() < end) return;
+            stop();
+            res.innerHTML = `<p><b>${peak > 0.03 ? "Mikrofon funktioniert." : "Mikrofon ist frei, aber es kam kein Ton an."}</b> Lautstärke: ${Math.round(peak * 100)} %</p>`;
+            go.disabled = false; go.textContent = "Noch einmal testen";
+          }, 100);
+        } catch (err) {
+          stop();
+          const why = { NotAllowedError: "Der Zugriff wurde abgelehnt. Erlaube das Mikrofon in den Einstellungen des Handys für diese App oder diesen Browser.", NotFoundError: "Kein Mikrofon gefunden.", NotReadableError: "Das Mikrofon wird gerade von einer anderen App benutzt." }[err && err.name] || "Unbekannter Fehler.";
+          res.innerHTML = `<p><b>Kein Zugriff auf das Mikrofon.</b> ${why}<br><small>${esc((err && err.name) || "Fehler")}: ${esc((err && err.message) || "")}</small></p>`;
+          go.disabled = false; go.textContent = "Noch einmal testen";
+        }
+      };
+    }, () => { closed = true; stop(); });
   }
 
   /* Anrufliste löschen: erst die Art wählen, dann bestätigen */

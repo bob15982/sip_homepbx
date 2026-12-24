@@ -1,5 +1,8 @@
 # Änderungen
 
+## 0.28.0
+- Neu: "Mikrofon testen" in der Telefon-Karte unter Einstellungen. Zeigt, ob das Gerät im Dashboard telefonieren könnte (Vorbereitung für das Telefonieren ohne SIP-App). Der Ton bleibt auf dem Gerät.
+
 ## 0.27.0
 - Neu: Anrufe löschen. In der Telefon-Karte unter Anrufe gibt es "Anrufe löschen" für verpasste, angenommene, ausgehende, interne oder alle Anrufe, jeweils mit Rückfrage. Einzelne Einträge löschst du durch Antippen, auch bei "Unbekannt".
 - Neu: Aktion `sip_homepbx.call_log_delete` für Automationen.
