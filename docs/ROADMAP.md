@@ -23,20 +23,20 @@ Stand: 24.12.2026. Alles hier wurde Schritt für Schritt abgestimmt.
 - **Dashboard:** eigene Telefon-Karte (aufwendigster Teil, deshalb zuletzt).
 - **Name:** SIP HomePBX, interner Name `sip_homepbx`.
 
-## Stand 24.12.2026 (Integration 0.29.0, App 0.15.0)
+## Stand 24.12.2026 (Integration 0.30.0, App 0.16.0)
 
-Fertig: Grundgerüst, Asterisk-App, Nebenstellen (auch für Personen), Anschlüsse mit Anbieter-Vorlagen, Handy-Setup per QR-Code, Meldungen, Anrufliste, Telefonbuch, Anrufbeantworter, Sperrliste, Nicht stören, Rufumleitung, Fernwahl, Sperren, Rufnummer unterdrücken, Anrufen/Auflegen, Ansage, Türklingel-Anruf mit Ziffer, Durchsage (*80), Telefon-Karte, Blueprints, Anleitung, Anrufliste löschen, Telefonieren im Browser (WebRTC).
+Fertig: Grundgerüst, Asterisk-App, Nebenstellen (auch für Personen), Anschlüsse mit Anbieter-Vorlagen, Handy-Setup per QR-Code, Meldungen, Anrufliste, Telefonbuch, Anrufbeantworter, Sperrliste, Nicht stören, Rufumleitung, Fernwahl, Sperren, Rufnummer unterdrücken, Anrufen/Auflegen, Ansage, Türklingel-Anruf mit Ziffer, Durchsage (*80), Telefon-Karte, Blueprints, Anleitung, Anrufliste löschen, Telefonieren im Browser (WebRTC), Annehmen per Benachrichtigung.
 
 ## Offen, braucht eine Entscheidung
 
 1. **Fernzugriff mit Push** (Klingeln im Hintergrund, auch unterwegs). Geplanter Weg: eigene Linphone-App plus Flexisip plus Firebase. Nötig sind Portfreigabe (TLS), Name im Internet und Zertifikat. Zurückgestellt.
 2. **SIP über TLS** und dazu die **automatische Sperre bei Fehlversuchen**. Beides gehört zum Fernzugriff. Offen: wie lange gesperrt wird und welche Netze ausgenommen sind.
-3. **Klingeln bei geschlossener Seite:** Benachrichtigung der Home-Assistant-App, die beim Antippen den Hörer öffnet. Erst als Versuch.
-4. **Assist am Telefon.** Später.
+3. **Assist am Telefon.** Später.
 
 ## Offen, braucht echte Anrufe
 
-- Telefonieren im Browser, zu Hause und unterwegs (VPN)
+- Telefonieren im Browser unterwegs (VPN), zu Hause ist es bestätigt
+- Annehmen per Benachrichtigung
 - Anrufbeantworter, Nicht stören, Sperrliste, Ansage, Anrufen/Auflegen, Türklingel und Durchsage am echten Telefon
 - 116117 und Ortsnummern ohne Vorwahl beim eigenen Anbieter
 - Ob die verwendeten Telefone bei der Durchsage von selbst abnehmen

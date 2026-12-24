@@ -9,7 +9,7 @@ from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_PORT, CONF_USERNAME
-from homeassistant.core import HomeAssistant, ServiceCall
+from homeassistant.core import CALLBACK_TYPE, HomeAssistant, ServiceCall
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import device_registry as dr
@@ -19,6 +19,7 @@ from homeassistant.components.http.auth import async_sign_path
 from homeassistant.helpers.network import get_url
 from homeassistant.helpers.typing import ConfigType
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.event import async_track_time_interval
 
 from .api import AriClient, AriError
 from .app_setup import AppSetupError, async_remove_extension, async_save_extension
@@ -42,7 +43,7 @@ from .coordinator import PbxCoordinator
 from .notifier import async_notify_call
 from .provision import ProvisionStore, ProvisionView, async_create_qr
 from .voicemail import VoicemailView, async_speech_file
-from .webphone import CARD_VERSION, async_register as async_register_webphone
+from .webphone import CARD_VERSION, AnswerLinks, async_register as async_register_webphone
 from .watcher import ExtensionWatcher
 
 _LOGGER = logging.getLogger(__name__)
@@ -445,11 +446,31 @@ async def async_setup_entry(hass: HomeAssistant, entry: PbxConfigEntry) -> bool:
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
 
+    links = hass.data[DOMAIN]["links"] = AnswerLinks()
+    repeats: dict[str, CALLBACK_TYPE] = {}
+    entry.async_on_unload(lambda: [stop() for stop in repeats.values()])
+
+    def ring_again(channel: str, call: dict[str, Any]) -> CALLBACK_TYPE:
+        """Meldung alle 8 Sekunden wiederholen, solange es klingelt."""
+
+        async def again(_now: Any) -> None:
+            await async_notify_call(hass, entry, "incoming", call, repeat=True)
+
+        return async_track_time_interval(hass, again, timedelta(seconds=8))
+
     def on_call(kind: str, call: dict[str, Any]) -> None:
+        channel = call.pop("id", "")
         known = coordinator.phonebook.name_for(call.get("number"))
         if known:
             call["name"] = known
+        if stop := repeats.pop(channel, None):
+            stop()
+        if kind in ("ended", "missed"):
+            links.remove(channel)
         hass.bus.async_fire(EVENT_CALL, {"type": kind, **call})
+        if kind == "incoming" and channel and coordinator.push_active:
+            call["token"] = links.create(channel, call)
+            repeats[channel] = ring_again(channel, call)
         hass.async_create_task(async_notify_call(hass, entry, kind, call))
 
     watcher = ExtensionWatcher(hass, entry)

@@ -55,7 +55,8 @@ An einer Nebenstelle dürfen bis zu fünf Geräte angemeldet sein. Bei einem Anr
 
 - Der Browser gibt das Mikrofon nur über eine sichere Adresse (https) frei. Ist die Karte über http geöffnet, öffnet *Anrufen* die externe https-Adresse aus den Netzwerk-Einstellungen von Home Assistant im Browser. Beim ersten Mal musst du dich dort anmelden und das Mikrofon erlauben.
 - Der Ton geht direkt zwischen Browser und Anlage. Unterwegs braucht das Gerät deshalb ein VPN ins Heimnetz (zum Beispiel WireGuard oder Tailscale). Nur die https-Adresse freizugeben reicht nicht.
-- Eingehende Anrufe klingeln im Browser, solange die Seite mit der Karte offen ist. Bei geschlossener Seite klingelt nichts. Ein- und ausschalten je Gerät: Einstellungen, *Anrufe hier annehmen*.
+- Eingehende Anrufe klingeln im Browser, solange die Seite mit der Karte offen ist. Ein- und ausschalten je Gerät: Einstellungen, *Anrufe hier annehmen*.
+- **Bei geschlossener Seite:** Unter Konfigurieren, *Meldungen bei Anrufen*, die Handys wählen (`mobile_app_...`) und in der Karte unter Einstellungen *Anrufe per Benachrichtigung* einschalten. Bei einem Anruf die Meldung antippen, dann öffnet sich die Seite zum Annehmen. Den Klingelton stellst du am Handy ein: Benachrichtigungen der Home-Assistant-App, Kanal "Telefon klingelt".
 - Alle Browser teilen sich eine eingebaute Nebenstelle (70, oder die nächste freie Nummer). Sie ist über diese Nummer auch intern erreichbar.
 
 ## 6. Funktionen

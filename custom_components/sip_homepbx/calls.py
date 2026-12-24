@@ -6,7 +6,7 @@ from collections.abc import Callable
 import re
 from typing import Any
 
-from .const import TRUNK_CONTEXT_PREFIX, TRUNK_PREFIX
+from .const import LATE_CHANNEL_PREFIX, TRUNK_CONTEXT_PREFIX, TRUNK_PREFIX
 
 UNKNOWN_NUMBER = "Unbekannt"
 
@@ -17,6 +17,8 @@ CallCallback = Callable[[str, dict[str, Any]], None]
 
 def _endpoint_kind(channel: dict[str, Any] | None) -> tuple[str, str] | None:
     """("trunk", Name) für einen Anschluss, ("ext", Nummer) für eine Nebenstelle."""
+    if str((channel or {}).get("name") or "").startswith(LATE_CHANNEL_PREFIX):
+        return ("ext", "")  # Platzhalter für den Hörer im Browser
     match = re.match(r"^PJSIP/(.+)-[0-9a-fA-F]{8}$", (channel or {}).get("name") or "")
     if not match:
         return None
@@ -75,6 +77,7 @@ class CallTracker:
                 "trunk": c_kind[1],
                 "called": (caller.get("dialplan") or {}).get("exten") or "",
                 "answered": False,
+                "id": channel_id,
             }
             self._calls[channel_id] = call
             self._callback("incoming", dict(call))

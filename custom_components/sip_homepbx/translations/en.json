@@ -97,6 +97,9 @@
       },
       "dnd": {
         "name": "Do not disturb"
+      },
+      "push": {
+        "name": "Answer calls from the notification"
       }
     },
     "text": {
@@ -355,6 +358,12 @@
     },
     "call_log_confirm": {
       "message": "Please turn on the confirmation to delete."
+    },
+    "push_no_phone": {
+      "message": "Please select a phone first under Configure, call notifications."
+    },
+    "push_no_url": {
+      "message": "Home Assistant needs an external https address for this (Settings, System, Network)."
     }
   },
   "selector": {

@@ -29,6 +29,8 @@ from .api import AriAuthError, AriClient, AriConnectionError
 from .const import (
     APP_VERSION_VARIABLE,
     BOOT_SECONDS,
+    PUSH_VARIABLE,
+    WEB_APP_VERSION,
     REQUIRED_APP_VERSION,
     DIAL_FAIL_VARIABLE,
     DIAL_LOCK_LIMIT,
@@ -162,7 +164,7 @@ class PbxCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             self.app_version = tuple(int(p) for p in (value or "").split("."))
         except ValueError:
             self.app_version = ()
-        if self.has_app(REQUIRED_APP_VERSION):
+        if self.has_app(WEB_APP_VERSION):
             try:
                 ext = await self.client.async_get_global(WEB_EXT_VARIABLE)
                 key = await self.client.async_get_global(WEB_KEY_VARIABLE)
@@ -170,6 +172,7 @@ class PbxCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 self._app_checked = None
                 return
             self.web = (ext, key) if ext and key else None
+        if self.has_app(REQUIRED_APP_VERSION):
             ir.async_delete_issue(self.hass, DOMAIN, "app_outdated")
         elif "hassio" in self.hass.config.components:
             ir.async_create_issue(
@@ -181,6 +184,13 @@ class PbxCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 translation_key="app_outdated",
                 translation_placeholders={"version": REQUIRED_APP_VERSION},
             )
+
+    @property
+    def push_active(self) -> bool:
+        """Klingelt der Platzhalter für den Hörer im Browser mit?"""
+        return bool(self.web) and self.has_app(REQUIRED_APP_VERSION) and self.rules.push_wire_value(
+            set((self.data or {}).get("extensions") or ())
+        ) == "1"
 
     @staticmethod
     def _booting(started: str | None) -> bool:
@@ -300,6 +310,7 @@ class PbxCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             for variable, wanted in (
                 (DND_VARIABLE, self.rules.dnd_wire_value()),
                 (BLOCK_LIST_VARIABLE, self.rules.block_wire_value()),
+                (PUSH_VARIABLE, self.rules.push_wire_value(set((self.data or {}).get("extensions") or ()))),
             ):
                 if await self.client.async_get_global(variable) != wanted:
                     await self.client.async_set_global(variable, wanted)

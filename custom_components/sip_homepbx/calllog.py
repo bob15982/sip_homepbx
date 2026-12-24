@@ -11,7 +11,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
-from .const import DOMAIN, TRUNK_PREFIX
+from .const import DOMAIN, LATE_CHANNEL_PREFIX, TRUNK_PREFIX
 
 STORAGE_VERSION = 1
 MAX_ENTRIES = 50
@@ -34,6 +34,8 @@ _ENDPOINT = re.compile(r"^PJSIP/(.+)-[0-9a-fA-F]{8}$")
 
 def _kind(channel: dict[str, Any] | None) -> tuple[str, str] | None:
     """("trunk", Name) für einen Anschluss, ("ext", Nummer) für eine Nebenstelle."""
+    if str((channel or {}).get("name") or "").startswith(LATE_CHANNEL_PREFIX):
+        return ("ext", "Browser")  # Platzhalter für den Hörer im Browser
     match = _ENDPOINT.match((channel or {}).get("name") or "")
     if not match:
         return None
@@ -80,6 +82,8 @@ class CallLog:
 
     def _dial(self, event: dict[str, Any]) -> None:
         caller = event.get("caller") or {}
+        if str(caller.get("name") or "").startswith(LATE_CHANNEL_PREFIX):
+            return  # gehört zum eingehenden Anruf
         cid = caller.get("id")
         c_kind = _kind(caller)
         p_kind = _kind(event.get("peer"))

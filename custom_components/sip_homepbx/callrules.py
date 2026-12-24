@@ -27,10 +27,13 @@ class CallRules:
         self._on_change = on_change
         self.dnd: set[str] = set()
         self.blocked: list[str] = []
+        # Annehmen per Benachrichtigung (Hörer im Browser)
+        self.push = False
 
     async def async_load(self) -> None:
         data = await self._store.async_load() or {}
         self.dnd = {str(e) for e in data.get("dnd", []) if str(e).isdigit()}
+        self.push = bool(data.get("push", False))
         self.blocked = [n for n in data.get("blocked", []) if re.fullmatch(r"[0-9]{2,20}", str(n))]
 
     def _save(self) -> None:
@@ -38,7 +41,7 @@ class CallRules:
         self._on_change()
 
     def _data(self) -> dict:
-        return {"dnd": sorted(self.dnd), "blocked": self.blocked}
+        return {"dnd": sorted(self.dnd), "blocked": self.blocked, "push": self.push}
 
     async def async_flush(self) -> None:
         """Sofort speichern (vor dem Neuladen)."""
@@ -50,6 +53,14 @@ class CallRules:
     def set_dnd(self, ext: str, on: bool) -> None:
         (self.dnd.add if on else self.dnd.discard)(ext)
         self._save()
+
+    def set_push(self, on: bool) -> None:
+        self.push = on
+        self._save()
+
+    def push_wire_value(self, extensions: set[str]) -> str:
+        """Nicht mitklingeln, wenn alle Nebenstellen auf "Nicht stören" stehen."""
+        return "1" if self.push and not (extensions and extensions <= self.dnd) else "0"
 
     def block(self, number: str) -> bool:
         key = normalize(number)

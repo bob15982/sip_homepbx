@@ -16,6 +16,8 @@ from .const import DOMAIN
 from .blocks import BLOCK_VARIABLES, BlockEntity
 from .dial import PIN_MIN_LENGTH, DialEntity
 from .forward import ForwardEntity
+from .notifier import notify_services
+from .webphone import external_url
 from .voicemail import VoicemailEntity
 
 
@@ -30,6 +32,7 @@ async def async_setup_entry(
             VoicemailSwitch(entry.runtime_data, entry.entry_id),
             DialSwitch(entry.runtime_data, entry.entry_id),
             HideNumberSwitch(entry.runtime_data, entry.entry_id),
+            PushSwitch(entry),
             *(
                 BlockSwitch(entry.runtime_data, entry.entry_id, key)
                 for key in BLOCK_VARIABLES
@@ -159,6 +162,36 @@ class HideNumberSwitch(BlockEntity, SwitchEntity):
     async def async_turn_off(self, **kwargs: Any) -> None:
         self.coordinator.blocks.hide_number = False
         await self._changed()
+
+
+class PushSwitch(CoordinatorEntity, SwitchEntity):
+    """Annehmen per Benachrichtigung: Antippen öffnet den Hörer im Browser."""
+
+    _attr_has_entity_name = True
+    _attr_translation_key = "push"
+    _attr_icon = "mdi:cellphone-message"
+
+    def __init__(self, entry: PbxConfigEntry) -> None:
+        super().__init__(entry.runtime_data)
+        self._entry = entry
+        self._attr_unique_id = f"{entry.entry_id}_push"
+        self._attr_device_info = DeviceInfo(identifiers={(DOMAIN, entry.entry_id)})
+
+    @property
+    def is_on(self) -> bool:
+        return self.coordinator.rules.push
+
+    async def async_turn_on(self, **kwargs: Any) -> None:
+        if not any(s.startswith("mobile_app_") for s in notify_services(self._entry)):
+            raise ServiceValidationError(translation_domain=DOMAIN, translation_key="push_no_phone")
+        if not external_url(self.hass):
+            raise ServiceValidationError(translation_domain=DOMAIN, translation_key="push_no_url")
+        self.coordinator.rules.set_push(True)
+        await self.coordinator.async_sync_rules()
+
+    async def async_turn_off(self, **kwargs: Any) -> None:
+        self.coordinator.rules.set_push(False)
+        await self.coordinator.async_sync_rules()
 
 
 class VoicemailSwitch(VoicemailEntity, SwitchEntity):

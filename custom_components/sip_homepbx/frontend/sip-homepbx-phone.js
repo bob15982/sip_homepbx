@@ -7,7 +7,7 @@ const VER = new URL(import.meta.url).search;
 
 const CAUSES = {
   Busy: "Besetzt", Rejected: "Abgelehnt", Unavailable: "Nicht erreichbar", "Not Found": "Nummer nicht gefunden",
-  "Address Incomplete": "Nummer unvollständig", Canceled: "Abgebrochen", "No Answer": "Nimmt nicht ab", Expires: "Nimmt nicht ab",
+  "Address Incomplete": "Nummer unvollständig", Canceled: "Anruf nicht mehr da", "No Answer": "Nimmt nicht ab", Expires: "Nimmt nicht ab",
   Terminated: "Gespräch beendet", "Connection Error": "Verbindung unterbrochen", "Request Timeout": "Keine Antwort der Anlage",
   "Authentication Error": "Anmeldung abgelehnt", "RTP Timeout": "Kein Ton, Verbindung verloren", "WebRTC Error": "Fehler im Browser",
   "Bad Media Description": "Tonformat passt nicht", "SIP Failure Code": "Nicht möglich oder gesperrt",
@@ -81,7 +81,7 @@ class Phone {
   static supported() {
     return !!(window.isSecureContext && navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.RTCPeerConnection);
   }
-  get ringHere() { try { return localStorage.getItem(RING_KEY) !== "off"; } catch { return true; } }
+  get ringHere() { if (this.force) return true; try { return localStorage.getItem(RING_KEY) !== "off"; } catch { return true; } }
   set ringHere(on) { try { localStorage.setItem(RING_KEY, on ? "on" : "off"); } catch {} if (on) this.start(); else if (!this.call) this.stop(); this._emit(); }
 
   attach(fn, hass) {
@@ -267,5 +267,22 @@ class Phone {
 }
 
 export const supported = Phone.supported;
+/* Seite zum Annehmen: Zugang über den Link aus der Benachrichtigung statt über die Anmeldung */
+export function answerPhone(token) {
+  const p = new Phone(); p.force = true; let info = null;
+  const load = async () => {
+    const r = await fetch(`/api/${DOMAIN}/answer`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token }) });
+    return (info = await r.json());
+  };
+  p.hass = {
+    hassUrl: (path) => location.origin + path,
+    callWS: async (m) => {
+      if (m.type === "auth/sign_path") { const i = info && info.path ? info : await load(); if (!i.path) throw new Error("Anruf beendet"); const path = i.path; info = null; return { path }; }
+      return load();
+    },
+  };
+  p.info = () => info; p.loadInfo = load;
+  return p;
+}
 export const phone = (window.__sipHomepbxPhone = window.__sipHomepbxPhone || new Phone());
 window.addEventListener("pagehide", () => phone.stop());

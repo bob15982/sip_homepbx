@@ -1,5 +1,5 @@
 /* SIP HomePBX – Telefon-Karte für das Dashboard. Findet die Entitäten selbst (Plattform sip_homepbx). */
-const VERSION = "0.29.2";
+const VERSION = "0.30.0";
 const DOMAIN = "sip_homepbx";
 const TABS = [
   ["home", "Übersicht", "mdi:phone"],
@@ -396,7 +396,7 @@ ${playing ? `<div data-audio="${esc(m.id)}" style="width:100%"></div>` : ""}</di
   _settings() {
     const s = (k, l, sub) => this._sw(this._one(k), l, sub);
     const ex = this._extensions();
-    let h = `<div><h3><ha-icon icon="mdi:phone-forward"></ha-icon>Rufumleitung</h3><div class="sec">${s("forward", "Rufumleitung", "Wenn niemand abnimmt")}${this._field("forward_number", "Zielnummer", { type: "tel" })}${this._num("forward_after", "Wartezeit")}</div></div>
+    let h = `${this._one("push") ? `<div><h3><ha-icon icon="mdi:cellphone-message"></ha-icon>Unterwegs annehmen</h3><div class="sec">${s("push", "Anrufe per Benachrichtigung", "Antippen öffnet den Hörer im Browser")}</div></div>` : ""}<div><h3><ha-icon icon="mdi:phone-forward"></ha-icon>Rufumleitung</h3><div class="sec">${s("forward", "Rufumleitung", "Wenn niemand abnimmt")}${this._field("forward_number", "Zielnummer", { type: "tel" })}${this._num("forward_after", "Wartezeit")}</div></div>
 <div><h3><ha-icon icon="mdi:phone-dial"></ha-icon>Fernwahl</h3><div class="sec">${s("dial", "Fernwahl", "Von erlaubten Handynummern per PIN")}${this._field("dial_numbers", "Erlaubte Nummern", { area: true })}${this._field("dial_pin", "PIN ändern", { type: "password" })}</div></div>
 <div><h3><ha-icon icon="mdi:shield-lock-outline"></ha-icon>Sperren</h3><div class="sec">${this._sosWarn(false)}${s("allow_international", "Ausland erlauben")}${s("allow_premium", "Teure Nummern erlauben", "0900, 0137, 0190, 118")}${s("allow_emergency", "Notruf 110/112 erlauben")}</div></div>
 <div><h3><ha-icon icon="mdi:phone-hangup"></ha-icon>Absender</h3><div class="sec">${s("hide_number", "Rufnummer unterdrücken", "Ausgehende Anrufe ohne Absendernummer")}</div></div>

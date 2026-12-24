@@ -8,8 +8,10 @@ Der Ton geht verschlüsselt direkt zwischen Browser und Anlage.
 from __future__ import annotations
 
 import asyncio
+from datetime import timedelta
 import logging
 from pathlib import Path
+import secrets
 from typing import TYPE_CHECKING, Any
 
 import aiohttp
@@ -18,9 +20,11 @@ import voluptuous as vol
 
 from homeassistant.components import websocket_api
 from homeassistant.components.http import HomeAssistantView
+from homeassistant.components.http.auth import async_sign_path
 from homeassistant.const import EVENT_HOMEASSISTANT_STOP
 from homeassistant.core import Event, HomeAssistant, callback
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.network import NoURLAvailableError, get_url
 
 from .const import DOMAIN
 
@@ -28,11 +32,47 @@ if TYPE_CHECKING:
     from .coordinator import PbxCoordinator
 
 _LOGGER = logging.getLogger(__name__)
-CARD_VERSION = "0.29.2"
+CARD_VERSION = "0.30.0"
 FRONTEND = Path(__file__).parent / "frontend"
 FRONTEND_FILES = ("sip-homepbx-card.js", "sip-homepbx-phone.js", "jssip.min.js")
 PROTOCOL = "sip"
 MAX_MESSAGE = 65536
+
+
+def external_url(hass: HomeAssistant) -> str | None:
+    """Sichere Adresse, unter der Browser das Mikrofon freigeben."""
+    try:
+        return get_url(hass, allow_internal=False, allow_ip=False, require_ssl=True, prefer_external=True)
+    except NoURLAvailableError:
+        return None
+
+
+class AnswerLinks:
+    """Einmalige Links zum Annehmen. Sie gelten nur, solange der Anruf besteht."""
+
+    def __init__(self) -> None:
+        self._links: dict[str, tuple[str, dict[str, Any]]] = {}
+
+    def create(self, channel: str, call: dict[str, Any]) -> str:
+        token = secrets.token_urlsafe(32)
+        self._links[token] = (channel, {"name": call.get("name") or "", "number": call["number"]})
+        return token
+
+    def get(self, token: str) -> dict[str, Any] | None:
+        for known, (_channel, call) in self._links.items():
+            if secrets.compare_digest(known.encode(), token.encode()):
+                return call
+        return None
+
+    def remove(self, channel: str) -> None:
+        self._links = {t: v for t, v in self._links.items() if v[0] != channel}
+
+
+def answer_url(hass: HomeAssistant, call: dict[str, Any]) -> str | None:
+    base = external_url(hass)
+    if not base or not call.get("token"):
+        return None
+    return f"{base}/{DOMAIN}/annehmen?v={CARD_VERSION}#t={call['token']}"
 
 
 def _coordinator(hass: HomeAssistant) -> PbxCoordinator | None:
@@ -48,6 +88,8 @@ def async_register(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, _ws_webphone)
     hass.http.register_view(SipProxyView())
     hass.http.register_view(FrontendView())
+    hass.http.register_view(AnswerPageView())
+    hass.http.register_view(AnswerInfoView())
 
 
 @websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/webphone"})
@@ -80,6 +122,57 @@ class FrontendView(HomeAssistantView):
         return web.FileResponse(
             FRONTEND / name,
             headers={"Cache-Control": "no-cache", "Content-Type": "text/javascript"},
+        )
+
+
+class AnswerPageView(HomeAssistantView):
+    """Schlanke Seite zum Annehmen: lädt schneller als das ganze Dashboard."""
+
+    url = f"/{DOMAIN}/annehmen"
+    name = f"{DOMAIN}:answer"
+    requires_auth = False
+
+    async def get(self, request: web.Request) -> web.StreamResponse:
+        return web.FileResponse(
+            FRONTEND / "annehmen.html",
+            headers={
+                "Cache-Control": "no-cache",
+                "Content-Type": "text/html; charset=utf-8",
+                "Referrer-Policy": "no-referrer",
+            },
+        )
+
+
+class AnswerInfoView(HomeAssistantView):
+    """Zugangsdaten für die Seite zum Annehmen, nur mit gültigem Link."""
+
+    url = f"/api/{DOMAIN}/answer"
+    name = f"api:{DOMAIN}:answer"
+    requires_auth = False
+
+    async def post(self, request: web.Request) -> web.Response:
+        hass: HomeAssistant = request.app["hass"]
+        try:
+            token = (await request.json())["token"]
+        except (ValueError, KeyError, TypeError):
+            return self.json({"available": False}, 400)
+        links: AnswerLinks | None = hass.data.get(DOMAIN, {}).get("links")
+        call = links.get(token) if links and isinstance(token, str) else None
+        coordinator = _coordinator(hass)
+        if call is None or not coordinator or not coordinator.web:
+            return self.json({"available": False}, headers={"Cache-Control": "no-store"})
+        return self.json(
+            {
+                "available": True,
+                "extension": coordinator.web[0],
+                "password": coordinator.web[1],
+                "version": CARD_VERSION,
+                "call": call,
+                "path": async_sign_path(
+                    hass, SipProxyView.url, timedelta(seconds=60), use_content_user=True
+                ),
+            },
+            headers={"Cache-Control": "no-store"},
         )
 
 

@@ -97,6 +97,9 @@
       },
       "dnd": {
         "name": "Nicht stören"
+      },
+      "push": {
+        "name": "Anrufe per Benachrichtigung annehmen"
       }
     },
     "text": {
@@ -355,6 +358,12 @@
     },
     "call_log_confirm": {
       "message": "Bitte zum Löschen die Bestätigung einschalten."
+    },
+    "push_no_phone": {
+      "message": "Bitte zuerst unter Konfigurieren, Meldungen bei Anrufen, ein Handy wählen."
+    },
+    "push_no_url": {
+      "message": "Dafür braucht Home Assistant eine externe https-Adresse (Einstellungen, System, Netzwerk)."
     }
   },
   "selector": {

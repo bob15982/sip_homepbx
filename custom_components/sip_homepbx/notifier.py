@@ -18,6 +18,7 @@ from .const import (
     NOTIFY_TAG,
 )
 from .voicemail import tts_language
+from .webphone import answer_url
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -38,14 +39,17 @@ def _who(call: dict[str, Any]) -> str:
 
 
 async def async_notify_call(
-    hass: HomeAssistant, entry: ConfigEntry, kind: str, call: dict[str, Any]
+    hass: HomeAssistant, entry: ConfigEntry, kind: str, call: dict[str, Any], repeat: bool = False
 ) -> None:
-    """Melde ein Anruf-Ereignis an alle gewählten Ziele."""
+    """Melde ein Anruf-Ereignis an alle gewählten Ziele (Wiederholung nur an Handys)."""
     who = _who(call)
+    link = answer_url(hass, call) if kind == "incoming" else None
     title = "Eingehender Anruf" if kind == "incoming" else "Verpasster Anruf"
 
     for service in notify_services(entry):
         mobile = service.startswith("mobile_app_")
+        if repeat and not mobile:
+            continue
         if kind == "answered":
             if mobile:
                 await _call(
@@ -65,8 +69,23 @@ async def async_notify_call(
                 "ttl": 0,
                 "priority": "high",
             }
+            if link:
+                payload["message"] = f"{who} · Antippen zum Annehmen"
+                payload["data"].update(
+                    {
+                        "channel": "Telefon klingelt",
+                        "vibrationPattern": "0, 800, 400, 800, 400, 800",
+                        "timeout": 60,
+                        "clickAction": link,
+                        "url": link,
+                        "push": {"interruption-level": "time-sensitive"},
+                        "actions": [{"action": "URI", "title": "Annehmen", "uri": f"{link}&auto=1"}],
+                    }
+                )
         await _call(hass, service, payload)
 
+    if repeat:
+        return
     entities = entry.options.get(CONF_NOTIFY_ENTITIES) or []
     if entities and kind in ("incoming", "missed"):
         # Alexa liest nur den Text vor, nicht den Titel: ganzen Satz sprechen

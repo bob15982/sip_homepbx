@@ -1,5 +1,12 @@
 # Änderungen
 
+## 0.30.0
+- Neu: Anrufe per Benachrichtigung annehmen, auch wenn keine Seite offen ist. Bei einem Anruf meldet sich die Home-Assistant-App auf den gewählten Handys. Antippen öffnet eine schlanke Seite im Browser zum Annehmen oder Ablehnen, der Knopf "Annehmen" in der Meldung nimmt direkt an. Einschalten in der Telefon-Karte unter Einstellungen, "Anrufe per Benachrichtigung".
+- Die Meldung wiederholt sich alle 8 Sekunden, solange es klingelt, und verschwindet, wenn jemand abnimmt.
+- Ist kein Telefon erreichbar, klingelt es beim Anrufer trotzdem weiter, damit Zeit zum Annehmen bleibt. Stehen alle Nebenstellen auf "Nicht stören", bleibt es still.
+- Der Link in der Meldung gilt nur für diesen einen Anruf.
+- Braucht die Asterisk-App ab Version 0.16.0 und eine externe https-Adresse.
+
 ## 0.29.2
 - Behoben: Nach einem Update konnte der Browser weiter die alte Telefon-Karte benutzen. Die Dateien werden jetzt bei jedem Laden geprüft. Ist eine Seite noch von vor dem Update offen, steht im Hörer ein Hinweis zum Neuladen.
 
