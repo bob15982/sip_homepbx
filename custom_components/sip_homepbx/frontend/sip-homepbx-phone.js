@@ -15,7 +15,7 @@ const CAUSES = {
 
 /* Die Anlage verwirft SIP-Nachrichten über etwa 4000 Zeichen. Handys mit WLAN, Mobilfunk und VPN
    melden viele Adressen, deshalb alles weglassen, was die Anlage nicht nutzt. */
-const SDP_MAX = 2000;
+const SDP_MAX = 2700;
 export function slimSdp(sdp) {
   let lines = sdp.split(/\r?\n/).filter(Boolean);
   const drop = new Set();
@@ -102,7 +102,7 @@ class Phone {
     this._starting = true; const gen = ++this._gen; clearTimeout(this._again);
     this._setReg("connecting");
     try {
-      const [info, mod] = await Promise.all([this.hass.callWS({ type: `${DOMAIN}/webphone` }), import(`/${DOMAIN}/jssip.min.js${VER}`)]);
+      const [info, mod] = await Promise.all([this.hass.callWS({ type: `${DOMAIN}/webphone` }), import(`/${DOMAIN}/jssip.min.js`)]);
       if (gen !== this._gen) return;
       if (!info.available) { this._setReg("off"); this._retry(20000); return; }
       this.ext = info.extension;
@@ -112,6 +112,8 @@ class Phone {
       const ua = new JsSIP.UA({
         sockets: [new HaSocket(this)], uri: `sip:${info.extension}@${HOST}`, password: info.password, display_name: "Dashboard",
         register: true, register_expires: 120, session_timers: false, user_agent: "SIP HomePBX Dashboard",
+        // Daran erkennt die Anlage die Seite zum Annehmen
+        ...(this.force ? { contact_uri: `sip:late${Math.random().toString(36).slice(2, 10)}@${Math.random().toString(36).slice(2, 12)}.invalid;transport=ws` } : {}),
         connection_recovery_min_interval: 2, connection_recovery_max_interval: 30,
       });
       this.ua = ua;
@@ -119,7 +121,7 @@ class Phone {
       ua.on("unregistered", () => { if (this.ua === ua) this._setReg("connecting"); });
       ua.on("disconnected", () => { if (this.ua === ua) this._setReg("connecting"); });
       // Nach einem Neustart der App gilt ein neues Passwort: neu holen
-      ua.on("registrationFailed", (e) => { if (this.ua === ua && e.response) { this.stop(); this._retry(5000); } });
+      ua.on("registrationFailed", (e) => { if (this.ua === ua && e.response) { this.stop(); this._retry(this.force ? 500 : 5000); } });
       ua.on("newRTCSession", (e) => { if (e.originator === "remote") this._incoming(e.session, e.request); });
       ua.start();
     } catch (err) {
@@ -162,7 +164,7 @@ class Phone {
     } catch (err) { if (this.call === call) this._end((err && err.message) || String(err)); }
   }
   _incoming(session, request) {
-    if (this.call || !this.ringHere) { try { session.terminate({ status_code: 486 }); } catch {} return; }
+    if ((this.call && this.call.phase !== "ended") || !this.ringHere) { try { session.terminate({ status_code: 486 }); } catch {} return; }
     const id = request.from, num = (id.uri && id.uri.user) || "";
     this.call = { dir: "in", number: /\d/.test(num) ? decodeURIComponent(num) : "", name: id.display_name || "", phase: "ringing", muted: false };
     this._bind(session); this._ring(true); this._emit();
@@ -200,6 +202,14 @@ class Phone {
     this._sess = s;
     const mine = () => this._sess === s && this.call;
     const wire = (pc) => {
+      pc.addEventListener("connectionstatechange", () => {
+        if (!mine()) return;
+        if (pc.connectionState === "connected") { this.call.audio = true; this._emit(); }
+        if (pc.connectionState === "failed" && this.call.phase !== "ended") {
+          try { s.terminate(); } catch {}
+          this._end("Kein Weg für den Ton. Schalte unterwegs Tailscale oder dein VPN ein.");
+        }
+      });
       pc.addEventListener("track", (e) => { const a = this._audio(); a.srcObject = e.streams[0] || new MediaStream([e.track]); a.play().catch(() => {}); });
     };
     if (s.connection) wire(s.connection); else s.on("peerconnection", (e) => wire(e.peerconnection));
@@ -268,8 +278,8 @@ class Phone {
 
 export const supported = Phone.supported;
 /* Seite zum Annehmen: Zugang über den Link aus der Benachrichtigung statt über die Anmeldung */
-export function answerPhone(token) {
-  const p = new Phone(); p.force = true; let info = null;
+export function answerPhone(token, early) {
+  const p = new Phone(); p.force = true; let info = early || null;
   const load = async () => {
     const r = await fetch(`/api/${DOMAIN}/answer`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token }) });
     return (info = await r.json());
@@ -278,10 +288,11 @@ export function answerPhone(token) {
     hassUrl: (path) => location.origin + path,
     callWS: async (m) => {
       if (m.type === "auth/sign_path") { const i = info && info.path ? info : await load(); if (!i.path) throw new Error("Anruf beendet"); const path = i.path; info = null; return { path }; }
-      return load();
+      return info && info.available ? info : load();
     },
   };
-  p.info = () => info; p.loadInfo = load;
+  p.loadInfo = async () => { const i = info || (await load()); return i; };
+  p.step = (step) => fetch(`/api/${DOMAIN}/answer`, { method: "POST", keepalive: true, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token, step }) }).then((r) => r.json()).catch(() => ({}));
   return p;
 }
 export const phone = (window.__sipHomepbxPhone = window.__sipHomepbxPhone || new Phone());

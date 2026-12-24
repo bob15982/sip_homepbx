@@ -1,5 +1,13 @@
 # Änderungen
 
+## 0.30.1
+- Behoben: Die Seite zum Annehmen konnte bei "Verbinde …" hängen bleiben. War noch ein altes Dashboard im Browser offen, bekam dieses den Anruf statt der Seite. Außerdem wird der Zugang jetzt bei jedem Öffnen frisch von der Anlage gelesen.
+- Neu: Hat jemand die Seite zum Annehmen geöffnet, wartet der Anrufbeantworter (und die Rufumleitung) bis zu 25 Sekunden länger.
+- Verbessert: Die Seite lädt im Mobilfunk schneller und zeigt genauer, was gerade passiert.
+- Neu: Findet der Ton unterwegs keinen Weg, sagt der Hörer das und legt auf.
+- Klappt das Annehmen nicht, steht der Ablauf mit Zeiten im Protokoll von Home Assistant (ohne Rufnummern).
+- Braucht die Asterisk-App ab Version 0.16.1.
+
 ## 0.30.0
 - Neu: Anrufe per Benachrichtigung annehmen, auch wenn keine Seite offen ist. Bei einem Anruf meldet sich die Home-Assistant-App auf den gewählten Handys. Antippen öffnet eine schlanke Seite im Browser zum Annehmen oder Ablehnen, der Knopf "Annehmen" in der Meldung nimmt direkt an. Einschalten in der Telefon-Karte unter Einstellungen, "Anrufe per Benachrichtigung".
 - Die Meldung wiederholt sich alle 8 Sekunden, solange es klingelt, und verschwindet, wenn jemand abnimmt.

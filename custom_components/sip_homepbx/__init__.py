@@ -465,6 +465,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: PbxConfigEntry) -> bool:
             call["name"] = known
         if stop := repeats.pop(channel, None):
             stop()
+        if kind == "answered":
+            links.answered(channel)
         if kind in ("ended", "missed"):
             links.remove(channel)
         hass.bus.async_fire(EVENT_CALL, {"type": kind, **call})

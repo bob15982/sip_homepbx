@@ -1,5 +1,8 @@
 <!doctype html>
 <html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex"><meta name="color-scheme" content="dark"><title>Anruf</title>
+<link rel="modulepreload" href="/sip_homepbx/jssip.min.js">
+<script>/* Zugang schon holen, während der Rest lädt (Mobilfunk) */
+window.early = fetch("/api/sip_homepbx/answer", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token: new URLSearchParams(location.hash.slice(1)).get("t") || "" }) }).then((r) => r.json()).catch(() => null);</script>
 <style>
 *{box-sizing:border-box}
 body{margin:0;min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:space-between;gap:24px;padding:calc(12vh + env(safe-area-inset-top)) 24px calc(48px + env(safe-area-inset-bottom));background:linear-gradient(#222a34,#12161c);color:#eef2f7;font-family:Inter,"Segoe UI",Roboto,system-ui,sans-serif;text-align:center}
@@ -14,38 +17,52 @@ button{font:inherit;font-weight:650;font-size:1.1rem;border:0;border-radius:20px
 <body><div><div id="who">Anruf</div><div id="num"></div><div id="st" role="status">Verbinde …</div></div><div id="act"></div>
 <script type="module">
 const V = new URLSearchParams(location.search).get("v") || "", hash = new URLSearchParams(location.hash.slice(1));
-const token = hash.get("t") || ""; let auto = hash.get("auto") === "1", keys = false, over = false, view = "";
+const token = hash.get("t") || ""; let auto = hash.get("auto") === "1", keys = false, over = false, view = "", waiting = 0, wanted = false, p = null;
 history.replaceState(null, "", location.pathname + location.search);
-const $ = (x) => document.getElementById(x);
-const gone = (t) => { over = true; $("st").textContent = t; $("act").innerHTML = ""; if (p) p.stop(); };
-let p = null;
+const $ = (x) => document.getElementById(x), say = (t) => { $("st").textContent = t; };
+let last = ""; const step = (s) => { if (p && s !== last) { last = s; return p.step(s); } };
+const gone = (t) => { if (over) return; over = true; say(t); $("act").innerHTML = ""; if (p) p.stop(); };
 const btn = (id, text, cls = "") => `<button id="${id}" class="${cls}">${text}</button>`;
+/* Kurz weg: Entweder ist der Anruf vorbei, oder die Anlage klingelt gleich noch einmal */
+async function check() {
+  const r = await p.step("weg"); if (over || (p.call && p.call.phase !== "ended")) return;
+  if (!r.available) gone("Der Anruf ist beendet."); else if (r.answered) gone("Jemand anderes hat den Anruf angenommen.");
+}
 function draw() {
   if (over) return;
-  const c = p.call; if (!c) return;
-  if (c.phase === "ended") { gone(c.since || c.text !== "Anruf nicht mehr da" ? c.text : "Der Anruf wurde beendet oder woanders angenommen."); return; }
-  if (c.phase === "ringing" && auto) { auto = false; p.answer(); return; }
+  const c = p.call;
+  if (!c || (c.phase === "ended" && !c.since && !c.no && c.text === "Anruf nicht mehr da")) {
+    if (c && !c.seen) { c.seen = 1; auto = auto || wanted; view = ""; $("act").innerHTML = ""; waiting = Date.now(); setTimeout(check, 1500); }
+    say(p.reg === "ready" ? "Warte auf den Anruf …" : "Verbinde mit der Anlage …");
+    if (p.reg === "ready") step("angemeldet");
+    if (Date.now() - waiting > 30000) gone("Der Anruf ist nicht mehr da.");
+    return;
+  }
+  if (c.phase === "ended") { step(c.since ? "ende" : "fehler"); gone(c.text); return; }
+  if (c.phase === "ringing") { step("klingelt"); if (auto) { auto = false; take(); return; } }
+  if (c.phase === "active") step(c.audio ? "ton" : "gespraech");
   const s = c.since ? Math.floor((Date.now() - c.since) / 1000) : 0;
-  $("st").textContent = { ringing: "Eingehender Anruf", connecting: "Verbinde …", active: `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}${c.muted ? " · stumm" : ""}` }[c.phase] || "";
+  say({ ringing: "Eingehender Anruf", connecting: "Nehme an … (Mikrofon erlauben, falls gefragt)", active: `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}${c.muted ? " · stumm" : ""}` }[c.phase] || "");
   const v = [c.phase, c.muted, keys].join(); if (v === view) return; view = v;
   $("act").innerHTML = c.phase === "ringing" ? `<div class="r">${btn("no", "Ablehnen", "off")}${btn("yes", "Annehmen", "go")}</div>`
     : `${keys ? `<div class="k">${[..."123456789*0#"].map((k) => `<button data-k="${k}">${k}</button>`).join("")}</div>` : ""}${c.phase === "active" ? `<div class="r">${btn("mu", c.muted ? "Ton wieder an" : "Stummschalten")}${btn("ke", keys ? "Tasten ausblenden" : "Tasten")}</div>` : ""}${btn("no", "Auflegen", "off")}`;
   const on = (id, f) => { if ($(id)) $(id).onclick = f; };
-  on("no", () => p.hangup()); on("yes", () => p.answer()); on("mu", () => p.mute()); on("ke", () => { keys = !keys; draw(); });
+  on("no", () => { c.no = 1; p.hangup(); }); on("yes", take); on("mu", () => p.mute()); on("ke", () => { keys = !keys; draw(); });
   document.querySelectorAll("[data-k]").forEach((b) => b.onclick = () => p.dtmf(b.dataset.k));
 }
+function take() { wanted = true; step("annehmen"); p.answer(); }
 try {
   const m = await import(`/sip_homepbx/sip-homepbx-phone.js?v=${V}`);
-  if (!m.supported()) throw new Error("Dieser Browser kann hier nicht telefonieren.");
-  p = m.answerPhone(token);
+  p = m.answerPhone(token, await window.early);
+  if (!m.supported()) { step("kein-webrtc"); throw new Error("Dieser Browser kann hier nicht telefonieren."); }
   const info = await p.loadInfo();
   if (!info.available) gone("Dieser Anruf ist schon beendet.");
   else {
+    step("offen"); waiting = Date.now();
     $("who").textContent = info.call.name || info.call.number; if (info.call.name) $("num").textContent = info.call.number;
     document.title = info.call.name || info.call.number;
-    p.attach(draw, p.hass); setInterval(draw, 1000);
-    addEventListener("pagehide", () => p.stop());
-    setTimeout(() => { if (!p.call && !over) gone("Der Anruf ist nicht mehr da."); }, 12000);
+    p.attach(draw, p.hass); draw(); setInterval(draw, 1000);
+    addEventListener("pagehide", () => { if (!over) step("geschlossen"); p.stop(); });
   }
 } catch (e) { gone((e && e.message) || "Das hat nicht geklappt."); }
 </script></body></html>

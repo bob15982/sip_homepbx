@@ -166,12 +166,10 @@ class PbxCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             self.app_version = ()
         if self.has_app(WEB_APP_VERSION):
             try:
-                ext = await self.client.async_get_global(WEB_EXT_VARIABLE)
-                key = await self.client.async_get_global(WEB_KEY_VARIABLE)
+                await self.async_read_web()
             except AriConnectionError:
                 self._app_checked = None
                 return
-            self.web = (ext, key) if ext and key else None
         if self.has_app(REQUIRED_APP_VERSION):
             ir.async_delete_issue(self.hass, DOMAIN, "app_outdated")
         elif "hassio" in self.hass.config.components:
@@ -184,6 +182,13 @@ class PbxCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 translation_key="app_outdated",
                 translation_placeholders={"version": REQUIRED_APP_VERSION},
             )
+
+    async def async_read_web(self) -> tuple[str, str] | None:
+        """Zugang für den Hörer frisch aus der Anlage lesen (neu nach jedem Start der App)."""
+        ext = await self.client.async_get_global(WEB_EXT_VARIABLE)
+        key = await self.client.async_get_global(WEB_KEY_VARIABLE)
+        self.web = (ext, key) if ext and key else None
+        return self.web
 
     @property
     def push_active(self) -> bool:
