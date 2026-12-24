@@ -12,7 +12,15 @@ UNKNOWN_NUMBER = "Unbekannt"
 
 # Art des Ereignisses: incoming (klingelt), answered (angenommen),
 # ended (nach Gespräch aufgelegt), missed (verpasst)
+# Nur intern: silent (klingelt nirgends mehr), ringing (klingelt wieder)
 CallCallback = Callable[[str, dict[str, Any]], None]
+
+# Mit diesen Meldungen endet das Klingeln an einem Telefon
+_LEG_ENDED = {"NOANSWER", "CANCEL", "BUSY", "CONGESTION", "CHANUNAVAIL"}
+
+
+def _public(call: dict[str, Any]) -> dict[str, Any]:
+    return {k: v for k, v in call.items() if not k.startswith("_")}
 
 
 def _endpoint_kind(channel: dict[str, Any] | None) -> tuple[str, str] | None:
@@ -49,7 +57,7 @@ class CallTracker:
             channel_id = (event.get("channel") or {}).get("id")
             call = self._calls.pop(channel_id, None) if channel_id else None
             if call:
-                self._callback("ended" if call["answered"] else "missed", dict(call))
+                self._callback("ended" if call["answered"] else "missed", _public(call))
 
     def _dial(self, event: dict[str, Any]) -> None:
         caller = event.get("caller") or {}
@@ -58,9 +66,15 @@ class CallTracker:
         p_kind = _endpoint_kind(event.get("peer"))
         if not channel_id or not c_kind or not p_kind:
             return
-        if c_kind[0] != "trunk" or p_kind[0] != "ext":
+        if c_kind[0] != "trunk":
             return
         call = self._calls.get(channel_id)
+        if p_kind[0] != "ext":
+            if call and event.get("dialstatus") == "ANSWER" and not call["answered"]:
+                # Über die Rufumleitung angenommen: kein verpasster Anruf
+                call["answered"] = True
+                self._callback("answered", _public(call))
+            return
         if call is None:
             if event.get("dialstatus"):
                 return
@@ -78,12 +92,33 @@ class CallTracker:
                 "called": (caller.get("dialplan") or {}).get("exten") or "",
                 "answered": False,
                 "id": channel_id,
+                "_legs": set(),
+                "_silent": False,
             }
             self._calls[channel_id] = call
-            self._callback("incoming", dict(call))
+            self._callback("incoming", _public(call))
         if event.get("dialstatus") == "ANSWER" and not call["answered"]:
             call["answered"] = True
-            self._callback("answered", dict(call))
+            self._callback("answered", _public(call))
+        if not call["answered"]:
+            self._legs(call, (event.get("peer") or {}).get("id"), event.get("dialstatus") or "")
+
+    def _legs(self, call: dict[str, Any], leg: str | None, status: str) -> None:
+        """Klingelt es noch irgendwo? Am Anrufbeantworter zum Beispiel nicht mehr."""
+        if not status and leg:
+            call["_legs"].add(leg)
+            if call["_silent"]:
+                call["_silent"] = False
+                self._callback("ringing", _public(call))
+        elif status in _LEG_ENDED:
+            call["_legs"].discard(leg)
+            if not call["_legs"] and not call["_silent"]:
+                call["_silent"] = True
+                self._callback("silent", _public(call))
+
+    @property
+    def channels(self) -> set[str]:
+        return set(self._calls)
 
 
 class UnrungCalls:
@@ -97,6 +132,10 @@ class UnrungCalls:
     def __init__(self, callback: Callable[[dict[str, Any]], None]) -> None:
         self._callback = callback
         self._dialed: set[str] = set()
+
+    @property
+    def channels(self) -> set[str]:
+        return set(self._dialed)
 
     def handle(self, event: dict[str, Any]) -> None:
         """Verarbeite ein Ereignis der Anlage."""

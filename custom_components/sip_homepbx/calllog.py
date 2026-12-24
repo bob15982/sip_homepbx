@@ -73,6 +73,11 @@ class CallLog:
         data = await self._store.async_load() or {}
         self.entries = list(data.get("entries") or [])[:MAX_ENTRIES]
 
+    @property
+    def channels(self) -> set[str]:
+        """Kanäle der laufenden Anrufe."""
+        return set(self._active)
+
     def handle(self, event: dict[str, Any]) -> None:
         kind = event.get("type")
         if kind == "Dial":

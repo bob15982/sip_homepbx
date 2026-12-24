@@ -1,5 +1,18 @@
 # Änderungen
 
+## 0.30.2
+- Behoben: Wurde die Integration neu geladen, während es klingelte, blieb sie bis zum nächsten Neustart von Home Assistant tot.
+- Behoben: Die Meldung "Eingehender Anruf" klingelte weiter, obwohl der Anrufbeantworter schon dran war. Riss die Verbindung zur Anlage beim Klingeln ab, hörte sie gar nicht mehr auf.
+- Behoben: "Anrufen" direkt nach dem Öffnen der Seite endete mit "Die Anlage ist gerade nicht erreichbar".
+- Behoben: Ein über die Rufumleitung angenommener Anruf wurde als verpasst gemeldet.
+- Behoben: Nach einem Neustart der App wurde nicht mehr gemeldet, wenn ein Telefon abgemeldet blieb.
+- Behoben: Zwei Änderungen an Nebenstellen oder Anschlüssen kurz hintereinander konnten sich überschreiben.
+- Behoben: Eine fehlgeschlagene Neuanmeldung im Browser konnte ein laufendes Gespräch beenden.
+- Verbessert: Der Hörer meldet sich sofort wieder an, wenn das Handy aus dem Hintergrund kommt oder das Netz wechselt.
+- Verbessert: Nach einem Abriss verbindet sich die Integration schon nach 1 Sekunde neu (bisher 10) und gleicht laufende Anrufe ab.
+- Verbessert: Deutlich weniger Abfragen an die Anlage. Die Integration lädt nicht mehr bei jedem Start der App neu.
+- Verbessert: Hängt die Umwandlung einer Ansage, bricht sie nach 30 Sekunden ab.
+
 ## 0.30.1
 - Behoben: Die Seite zum Annehmen konnte bei "Verbinde …" hängen bleiben. War noch ein altes Dashboard im Browser offen, bekam dieses den Anruf statt der Seite. Außerdem wird der Zugang jetzt bei jedem Öffnen frisch von der Anlage gelesen.
 - Neu: Hat jemand die Seite zum Annehmen geöffnet, wartet der Anrufbeantworter (und die Rufumleitung) bis zu 25 Sekunden länger.

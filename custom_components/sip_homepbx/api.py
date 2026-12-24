@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 import json
 import logging
 from typing import Any
@@ -11,6 +11,9 @@ from typing import Any
 import aiohttp
 
 _LOGGER = logging.getLogger(__name__)
+
+RECONNECT_MIN_SECONDS = 1
+RECONNECT_MAX_SECONDS = 30
 
 
 class AriError(Exception):
@@ -55,7 +58,7 @@ class AriClient:
                 return await response.json()
         except AriError:
             raise
-        except (aiohttp.ClientError, TimeoutError) as err:
+        except (aiohttp.ClientError, TimeoutError, ValueError) as err:
             raise AriConnectionError(str(err)) from err
 
     async def async_get_global(self, name: str) -> str | None:
@@ -163,9 +166,17 @@ class AriClient:
         return await self._get("/channels")
 
     async def async_listen_events(
-        self, app: str, handler: Callable[[dict[str, Any]], None]
+        self,
+        app: str,
+        handler: Callable[[dict[str, Any]], None],
+        on_connect: Callable[[], Awaitable[None]] | None = None,
     ) -> None:
-        """Höre dauerhaft auf die Ereignisse der Anlage (Websocket, mit Wiederverbindung)."""
+        """Höre dauerhaft auf die Ereignisse der Anlage (Websocket, mit Wiederverbindung).
+
+        Ereignisse während einer Unterbrechung sind verloren. on_connect gleicht
+        deshalb nach jedem Verbinden den Stand mit der Anlage ab.
+        """
+        delay = RECONNECT_MIN_SECONDS
         while True:
             try:
                 async with self._session.ws_connect(
@@ -175,6 +186,12 @@ class AriClient:
                     heartbeat=30,
                 ) as ws:
                     _LOGGER.debug("Ereignisverbindung zur Anlage steht")
+                    delay = RECONNECT_MIN_SECONDS
+                    if on_connect:
+                        try:
+                            await on_connect()
+                        except AriError as err:
+                            _LOGGER.debug("Abgleich nach dem Verbinden nicht möglich: %s", err)
                     async for msg in ws:
                         if msg.type == aiohttp.WSMsgType.TEXT:
                             try:
@@ -188,6 +205,10 @@ class AriClient:
                             break
             except asyncio.CancelledError:
                 raise
-            except (aiohttp.ClientError, TimeoutError) as err:
+            except (aiohttp.ClientError, TimeoutError, OSError) as err:
                 _LOGGER.debug("Ereignisverbindung unterbrochen: %s", err)
-            await asyncio.sleep(10)
+            except Exception:
+                # Sonst wäre die Verbindung bis zum nächsten Neustart weg
+                _LOGGER.exception("Unerwarteter Fehler in der Ereignisverbindung")
+            await asyncio.sleep(delay)
+            delay = min(delay * 2, RECONNECT_MAX_SECONDS)

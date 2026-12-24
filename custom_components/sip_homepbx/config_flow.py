@@ -443,7 +443,11 @@ class SipHomePbxConfigFlow(ConfigFlow, domain=DOMAIN):
                 APP_HOSTS | {data[CONF_HOST]}
             ):
                 return self.async_update_reload_and_abort(
-                    entry, data_updates=data, reason="already_configured"
+                    entry,
+                    data_updates=data,
+                    reason="already_configured",
+                    # Die App meldet sich bei jedem Start. Ohne Änderung nicht neu laden.
+                    reload_even_if_entry_is_unchanged=False,
                 )
         await self.async_set_unique_id(APP_UNIQUE_ID)
         self._abort_if_unique_id_configured(updates=data)

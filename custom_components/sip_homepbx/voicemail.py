@@ -8,6 +8,7 @@ import logging
 import os
 import re
 import time
+from uuid import uuid4
 from datetime import datetime
 from typing import TYPE_CHECKING, Any, Callable
 
@@ -38,6 +39,7 @@ DEFAULT_TEXT = (
 MAX_MESSAGES = 200
 SPEECH_PREFIX = "say_"
 MAX_SPEECH = 20
+CONVERT_SECONDS = 30
 MAX_TEXT = 255  # mehr erlaubt Home Assistant als Zustand nicht
 RECORDING_SECONDS = 6  # so lange unverändert: Aufnahme ist fertig (die Anlage schreibt alle 2 s)
 _NAME = re.compile(r"^(\d+)-([\w+]+)\.wav$")
@@ -312,7 +314,7 @@ async def async_tts_to_wav(
         )
         _ext, audio = await tts.async_get_media_source_audio(hass, source)
         await hass.async_add_executor_job(os.makedirs, BASE_DIR, 0o755, True)
-        raw = f"{base}.src"
+        raw = f"{base}.{uuid4().hex[:8]}.src"
         await hass.async_add_executor_job(_write, raw, audio)
         proc = await asyncio.create_subprocess_exec(
             "ffmpeg", "-y", "-loglevel", "error", "-i", raw,
@@ -320,8 +322,14 @@ async def async_tts_to_wav(
             stdout=asyncio.subprocess.DEVNULL,
             stderr=asyncio.subprocess.PIPE,
         )
-        _out, err = await proc.communicate()
-        await hass.async_add_executor_job(_remove, raw)
+        try:
+            _out, err = await asyncio.wait_for(proc.communicate(), CONVERT_SECONDS)
+        except TimeoutError:
+            proc.kill()
+            await proc.wait()
+            raise
+        finally:
+            await hass.async_add_executor_job(_remove, raw)
         if proc.returncode != 0:
             _LOGGER.warning("Sprache konnte nicht umgewandelt werden: %s", err.decode()[:200])
             return False

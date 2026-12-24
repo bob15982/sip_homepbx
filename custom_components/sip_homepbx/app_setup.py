@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import asyncio
+from collections.abc import Awaitable, Callable
+import functools
 import logging
 import secrets
 from typing import Any
@@ -11,6 +14,19 @@ from homeassistant.core import HomeAssistant
 _LOGGER = logging.getLogger(__name__)
 
 APP_NAME = "SIP HomePBX (Asterisk)"
+
+
+# Lesen, ändern, schreiben: nie zwei Änderungen gleichzeitig, sonst geht eine verloren
+_SAVE_LOCK = asyncio.Lock()
+
+
+def _one_at_a_time[**P, T](func: Callable[P, Awaitable[T]]) -> Callable[P, Awaitable[T]]:
+    @functools.wraps(func)
+    async def wrapper(*args: P.args, **kwargs: P.kwargs) -> T:
+        async with _SAVE_LOCK:
+            return await func(*args, **kwargs)
+
+    return wrapper
 
 
 class AppSetupError(Exception):
@@ -57,6 +73,7 @@ async def async_get_trunks(hass: HomeAssistant) -> list[dict[str, Any]]:
     return [{k: v for k, v in t.items() if k != "password"} for t in trunks]
 
 
+@_one_at_a_time
 async def async_save_trunk(hass: HomeAssistant, trunk: dict[str, Any]) -> None:
     """Lege einen Anschluss an oder ändere ihn, dann die App neu starten.
 
@@ -87,6 +104,7 @@ async def async_save_trunk(hass: HomeAssistant, trunk: dict[str, Any]) -> None:
         raise AppSetupError("save_failed") from err
 
 
+@_one_at_a_time
 async def async_remove_trunk(hass: HomeAssistant, name: str) -> None:
     """Entferne einen Anschluss aus der App und starte sie neu."""
     manager = await _manager(hass)
@@ -114,6 +132,7 @@ async def async_get_extensions(hass: HomeAssistant) -> list[dict[str, Any]]:
     return [{k: v for k, v in e.items() if k != "password"} for e in exts]
 
 
+@_one_at_a_time
 async def async_save_extension(
     hass: HomeAssistant, ext: dict[str, Any], create_only: bool = False
 ) -> None:
@@ -149,6 +168,7 @@ async def async_save_extension(
         raise AppSetupError("save_failed") from err
 
 
+@_one_at_a_time
 async def async_add_person_extensions(
     hass: HomeAssistant, names: list[str]
 ) -> list[tuple[str, str]]:
@@ -186,6 +206,7 @@ async def async_add_person_extensions(
     return created
 
 
+@_one_at_a_time
 async def async_remove_extension(hass: HomeAssistant, name: str) -> None:
     """Entferne eine Nebenstelle aus der App und starte sie neu."""
     manager = await _manager(hass)
@@ -212,6 +233,7 @@ async def async_get_debug(hass: HomeAssistant) -> bool:
     return bool((info.options or {}).get("sip_debug"))
 
 
+@_one_at_a_time
 async def async_set_debug(hass: HomeAssistant, enabled: bool) -> None:
     """Schalte das SIP-Protokoll der App um und starte sie neu."""
     manager = await _manager(hass)

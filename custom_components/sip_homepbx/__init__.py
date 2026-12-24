@@ -9,7 +9,7 @@ from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_PORT, CONF_USERNAME
-from homeassistant.core import CALLBACK_TYPE, HomeAssistant, ServiceCall
+from homeassistant.core import HomeAssistant, ServiceCall
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import device_registry as dr
@@ -19,7 +19,6 @@ from homeassistant.components.http.auth import async_sign_path
 from homeassistant.helpers.network import get_url
 from homeassistant.helpers.typing import ConfigType
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
-from homeassistant.helpers.event import async_track_time_interval
 
 from .api import AriClient, AriError
 from .app_setup import AppSetupError, async_remove_extension, async_save_extension
@@ -42,6 +41,7 @@ from .const import (
 from .coordinator import PbxCoordinator
 from .notifier import async_notify_call
 from .provision import ProvisionStore, ProvisionView, async_create_qr
+from .ringing import RingRepeater
 from .voicemail import VoicemailView, async_speech_file
 from .webphone import CARD_VERSION, AnswerLinks, async_register as async_register_webphone
 from .watcher import ExtensionWatcher
@@ -447,24 +447,25 @@ async def async_setup_entry(hass: HomeAssistant, entry: PbxConfigEntry) -> bool:
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
 
     links = hass.data[DOMAIN]["links"] = AnswerLinks()
-    repeats: dict[str, CALLBACK_TYPE] = {}
-    entry.async_on_unload(lambda: [stop() for stop in repeats.values()])
 
-    def ring_again(channel: str, call: dict[str, Any]) -> CALLBACK_TYPE:
-        """Meldung alle 8 Sekunden wiederholen, solange es klingelt."""
+    async def notify(kind: str, call: dict[str, Any], repeat: bool = False) -> None:
+        await async_notify_call(hass, entry, kind, call, repeat=repeat)
 
-        async def again(_now: Any) -> None:
-            await async_notify_call(hass, entry, "incoming", call, repeat=True)
-
-        return async_track_time_interval(hass, again, timedelta(seconds=8))
+    repeater = RingRepeater(hass, notify)
+    entry.async_on_unload(repeater.stop_all)
 
     def on_call(kind: str, call: dict[str, Any]) -> None:
         channel = call.pop("id", "")
+        if kind == "silent":
+            repeater.silent(channel)
+            return
+        if kind == "ringing":
+            repeater.ringing(channel)
+            return
         known = coordinator.phonebook.name_for(call.get("number"))
         if known:
             call["name"] = known
-        if stop := repeats.pop(channel, None):
-            stop()
+        repeater.stop(channel)
         if kind == "answered":
             links.answered(channel)
         if kind in ("ended", "missed"):
@@ -472,10 +473,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: PbxConfigEntry) -> bool:
         hass.bus.async_fire(EVENT_CALL, {"type": kind, **call})
         if kind == "incoming" and channel and coordinator.push_active:
             call["token"] = links.create(channel, call)
-            repeats[channel] = ring_again(channel, call)
-        hass.async_create_task(async_notify_call(hass, entry, kind, call))
+            repeater.start(channel, call)
+        hass.async_create_task(notify(kind, call))
 
-    watcher = ExtensionWatcher(hass, entry)
+    # Bleibt beim Neuladen erhalten, sonst ginge verloren, wer schon einmal angemeldet war
+    watchers: dict[str, ExtensionWatcher] = hass.data[DOMAIN].setdefault("watchers", {})
+    watcher = watchers.setdefault(entry.entry_id, ExtensionWatcher(hass, entry))
     entry.async_on_unload(
         coordinator.async_add_listener(lambda: watcher.update(coordinator.data))
     )
@@ -510,9 +513,21 @@ async def async_setup_entry(hass: HomeAssistant, entry: PbxConfigEntry) -> bool:
             # Anzeige sofort nachziehen, nicht erst bei der nächsten Abfrage
             hass.async_create_task(coordinator.async_request_refresh())
 
+    async def on_connect() -> None:
+        """Anrufe beenden, deren Ende während einer Unterbrechung verloren ging."""
+        sources = (tracker, coordinator.calllog, unrung)
+        known = set().union(*(source.channels for source in sources))
+        if known:
+            alive = {channel.get("id") for channel in await client.async_get_channels()}
+            for channel_id in known - alive:
+                gone = {"type": "ChannelDestroyed", "channel": {"id": channel_id}}
+                for source in sources:
+                    source.handle(gone)
+        await coordinator.async_request_refresh()
+
     entry.async_create_background_task(
         hass,
-        client.async_listen_events(EVENTS_APP, on_event),
+        client.async_listen_events(EVENTS_APP, on_event, on_connect),
         "sip_homepbx_events",
     )
     return True
@@ -528,6 +543,11 @@ async def async_unload_entry(hass: HomeAssistant, entry: PbxConfigEntry) -> bool
         await coordinator.phonebook.async_flush()
         await coordinator.rules.async_flush()
     return unloaded
+
+
+async def async_remove_entry(hass: HomeAssistant, entry: PbxConfigEntry) -> None:
+    """Integration entfernt: auch den Beobachter vergessen."""
+    hass.data.get(DOMAIN, {}).get("watchers", {}).pop(entry.entry_id, None)
 
 
 async def async_remove_config_entry_device(

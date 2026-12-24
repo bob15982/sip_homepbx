@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from datetime import timedelta
 import logging
+import time
 from typing import Any
 
 from homeassistant.components import persistent_notification
@@ -25,7 +26,7 @@ from .voicemail import AnsweringMachine, describe
 from .blocks import BLOCK_VARIABLES, HIDE_VARIABLE, BlockSettings
 from .dial import DialSettings
 from .forward import ForwardSettings
-from .api import AriAuthError, AriClient, AriConnectionError
+from .api import AriAuthError, AriClient, AriConnectionError, AriError
 from .const import (
     APP_VERSION_VARIABLE,
     BOOT_SECONDS,
@@ -54,6 +55,9 @@ from .const import (
 )
 
 _LOGGER = logging.getLogger(__name__)
+
+# So oft wird nachgesehen, ob die Einstellungen wirklich noch in der Anlage stehen
+RECHECK_SECONDS = 600
 
 
 class PbxCoordinator(DataUpdateCoordinator[dict[str, Any]]):
@@ -92,6 +96,10 @@ class PbxCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._app_checked: str | None = None
         # Nebenstelle für das Telefonieren im Dashboard: (Nummer, Passwort)
         self.web: tuple[str, str] | None = None
+        # Werte, die sicher in der Anlage stehen (nach ihrem Neustart sind sie weg)
+        self._confirmed: dict[str, str] = {}
+        self._confirmed_for: str | None = None
+        self._confirmed_at = 0.0
 
     async def _async_update_data(self) -> dict[str, Any]:
         try:
@@ -112,6 +120,10 @@ class PbxCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         except AriConnectionError:
             return {"connected": False, "version": version, "extensions": {}, "trunks": {}, "trunk_reg": {}, "calls": 0}
         started = (info.get("status") or {}).get("startup_time")
+        if started != self._confirmed_for or time.monotonic() - self._confirmed_at > RECHECK_SECONDS:
+            self._confirmed.clear()
+            self._confirmed_for = started
+            self._confirmed_at = time.monotonic()
         await self._async_check_app(started)
         if not self.app_version and self._booting(started):
             # Die Anlage lädt noch ihre Konfiguration: beim nächsten Mal wieder fragen
@@ -156,7 +168,7 @@ class PbxCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             return
         try:
             value = await self.client.async_get_global(APP_VERSION_VARIABLE)
-        except AriConnectionError:
+        except AriError:
             return
         # Ohne Antwort (alte App oder Anlage noch im Start) beim nächsten Mal wieder fragen
         self._app_checked = started if value else None
@@ -167,7 +179,7 @@ class PbxCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         if self.has_app(WEB_APP_VERSION):
             try:
                 await self.async_read_web()
-            except AriConnectionError:
+            except AriError:
                 self._app_checked = None
                 return
         if self.has_app(REQUIRED_APP_VERSION):
@@ -234,9 +246,7 @@ class PbxCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 provider = await self.client.async_get_global(
                     f"{TRUNK_PROVIDER_VARIABLE}{name}"
                 )
-            except AriAuthError:
-                raise
-            except AriConnectionError:
+            except AriError:
                 status, provider = None, None
             if status in ("", "Unknown"):
                 status = None
@@ -264,15 +274,21 @@ class PbxCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             self._trunk_alerts.discard(notification_id)
             persistent_notification.async_dismiss(self.hass, notification_id)
 
+    async def _async_put(self, variable: str, wanted: str) -> None:
+        """Setze einen Wert in der Anlage, falls er dort noch nicht steht."""
+        if self._confirmed.get(variable) == wanted:
+            return
+        self._confirmed.pop(variable, None)
+        if await self.client.async_get_global(variable) != wanted:
+            await self.client.async_set_global(variable, wanted)
+        self._confirmed[variable] = wanted
+
     async def async_sync_forward(self) -> None:
         """Bringe die Rufumleitung der Anlage auf den Stand in Home Assistant."""
         wanted = self.forward.wire_value()
         try:
-            if await self.client.async_get_global(FORWARD_VARIABLE) != wanted:
-                await self.client.async_set_global(FORWARD_VARIABLE, wanted)
-        except AriAuthError:
-            raise
-        except AriConnectionError as err:
+            await self._async_put(FORWARD_VARIABLE, wanted)
+        except AriError as err:
             _LOGGER.debug("Rufumleitung konnte nicht gemeldet werden: %s", err)
 
     def _is_forward(self, number: str) -> bool:
@@ -290,13 +306,10 @@ class PbxCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
     async def async_sync_voicemail(self) -> None:
         """Bringe den Anrufbeantworter der Anlage auf den Stand in Home Assistant und melde neue Nachrichten."""
-        wanted = self.voicemail.wire_value()
+        wanted = await self.hass.async_add_executor_job(self.voicemail.wire_value)
         try:
-            if await self.client.async_get_global(VOICEMAIL_VARIABLE) != wanted:
-                await self.client.async_set_global(VOICEMAIL_VARIABLE, wanted)
-        except AriAuthError:
-            raise
-        except AriConnectionError as err:
+            await self._async_put(VOICEMAIL_VARIABLE, wanted)
+        except AriError as err:
             _LOGGER.debug("Anrufbeantworter konnte nicht gemeldet werden: %s", err)
         for message in await self.voicemail.async_scan():
             message["name"] = self.phonebook.name_for(message["nummer"]) or ""
@@ -317,11 +330,8 @@ class PbxCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 (BLOCK_LIST_VARIABLE, self.rules.block_wire_value()),
                 (PUSH_VARIABLE, self.rules.push_wire_value(set((self.data or {}).get("extensions") or ()))),
             ):
-                if await self.client.async_get_global(variable) != wanted:
-                    await self.client.async_set_global(variable, wanted)
-        except AriAuthError:
-            raise
-        except AriConnectionError as err:
+                await self._async_put(variable, wanted)
+        except AriError as err:
             _LOGGER.debug("Regeln konnten nicht gemeldet werden: %s", err)
 
     async def async_sync_dial(self) -> None:
@@ -347,11 +357,8 @@ class PbxCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                     title="SIP HomePBX",
                     notification_id=f"{DOMAIN}_dial_locked",
                 )
-            if await self.client.async_get_global(DIAL_VARIABLE) != wanted:
-                await self.client.async_set_global(DIAL_VARIABLE, wanted)
-        except AriAuthError:
-            raise
-        except AriConnectionError as err:
+            await self._async_put(DIAL_VARIABLE, wanted)
+        except AriError as err:
             _LOGGER.debug("Fernwahl konnte nicht gemeldet werden: %s", err)
 
     async def async_sync_blocks(self) -> None:
@@ -359,12 +366,8 @@ class PbxCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         try:
             for key, variable in BLOCK_VARIABLES.items():
                 wanted = self.blocks.wire_value(key)
-                if await self.client.async_get_global(variable) != wanted:
-                    await self.client.async_set_global(variable, wanted)
+                await self._async_put(variable, wanted)
             wanted = self.blocks.hide_wire_value()
-            if await self.client.async_get_global(HIDE_VARIABLE) != wanted:
-                await self.client.async_set_global(HIDE_VARIABLE, wanted)
-        except AriAuthError:
-            raise
-        except AriConnectionError as err:
+            await self._async_put(HIDE_VARIABLE, wanted)
+        except AriError as err:
             _LOGGER.debug("Sperren konnten nicht gemeldet werden: %s", err)

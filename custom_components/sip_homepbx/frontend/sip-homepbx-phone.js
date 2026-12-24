@@ -97,9 +97,14 @@ class Phone {
   _setReg(r) { if (this.reg !== r) { this.reg = r; this._emit(); } }
 
   /* ---------- Anmeldung ---------- */
-  async start() {
-    if (this.ua || this._starting || !Phone.supported()) return;
-    this._starting = true; const gen = ++this._gen; clearTimeout(this._again);
+  start() {
+    if (this.ua || !Phone.supported()) return Promise.resolve();
+    // Läuft die Anmeldung schon, darauf warten statt sie abzubrechen
+    if (!this._starting) this._starting = this._start().finally(() => { this._starting = null; });
+    return this._starting;
+  }
+  async _start() {
+    const gen = ++this._gen; clearTimeout(this._again);
     this._setReg("connecting");
     try {
       const [info, mod] = await Promise.all([this.hass.callWS({ type: `${DOMAIN}/webphone` }), import(`/${DOMAIN}/jssip.min.js`)]);
@@ -121,13 +126,16 @@ class Phone {
       ua.on("unregistered", () => { if (this.ua === ua) this._setReg("connecting"); });
       ua.on("disconnected", () => { if (this.ua === ua) this._setReg("connecting"); });
       // Nach einem Neustart der App gilt ein neues Passwort: neu holen
-      ua.on("registrationFailed", (e) => { if (this.ua === ua && e.response) { this.stop(); this._retry(this.force ? 500 : 5000); } });
+      ua.on("registrationFailed", (e) => { 
+        if (this.ua !== ua || !e.response || (this._sess && !this._sess.isEnded())) return; // ein Gespräch nie abbrechen
+        this.stop(); this._retry(this.force ? 500 : 5000);
+      });
       ua.on("newRTCSession", (e) => { if (e.originator === "remote") this._incoming(e.session, e.request); });
       ua.start();
     } catch (err) {
       console.warn("SIP HomePBX:", err);
       if (gen === this._gen) { this._setReg("off"); this._retry(20000); }
-    } finally { this._starting = false; }
+    }
   }
   _retry(ms) { clearTimeout(this._again); this._again = setTimeout(() => { if (this._subs.size || this.call) this.start(); }, ms); }
   stop() {
@@ -136,8 +144,16 @@ class Phone {
     if (ua) { try { ua.stop(); } catch {} }
     this._setReg("off");
   }
+  /* Handy war im Hintergrund oder das Netz hat gewechselt: nicht auf die lange Wartezeit warten */
+  wake() {
+    if (document.visibilityState === "hidden") return;
+    if (this.call && this.call.phase === "active") { this._wake(true); return; }
+    if (this.call || !(this._subs.size && this.ringHere) || this.reg === "ready") return;
+    if (this.ua) this.stop();
+    this.start();
+  }
   async _ready() {
-    if (!this.ua) { this.stop(); await this.start(); }
+    if (!this.ua) { await this.start(); if (!this.ua) await this.start(); }
     for (let i = 0; i < 80 && this.reg !== "ready"; i++) await new Promise((r) => setTimeout(r, 100));
     if (this.reg !== "ready") throw new Error("Die Anlage ist gerade nicht erreichbar.");
   }
@@ -210,7 +226,7 @@ class Phone {
           this._end("Kein Weg für den Ton. Schalte unterwegs Tailscale oder dein VPN ein.");
         }
       });
-      pc.addEventListener("track", (e) => { const a = this._audio(); a.srcObject = e.streams[0] || new MediaStream([e.track]); a.play().catch(() => {}); });
+      pc.addEventListener("track", (e) => { const a = this._audio(); a.srcObject = e.streams[0] || new MediaStream([e.track]); a.play().catch(() => { document.addEventListener("pointerdown", () => a.play().catch(() => {}), { once: true }); }); });
     };
     if (s.connection) wire(s.connection); else s.on("peerconnection", (e) => wire(e.peerconnection));
     s.on("sdp", (e) => { if (e.originator === "local") e.sdp = slimSdp(e.sdp); });
@@ -240,7 +256,7 @@ class Phone {
   /* ---------- Ton ---------- */
   _audio() {
     if (!this._el) {
-      const a = document.createElement("audio"); a.autoplay = true; a.style.display = "none"; document.body.appendChild(a); this._el = a;
+      const a = document.createElement("audio"); a.autoplay = true; a.setAttribute("playsinline", ""); a.style.display = "none"; document.body.appendChild(a); this._el = a;
     }
     return this._el;
   }
@@ -297,3 +313,7 @@ export function answerPhone(token, early) {
 }
 export const phone = (window.__sipHomepbxPhone = window.__sipHomepbxPhone || new Phone());
 window.addEventListener("pagehide", () => phone.stop());
+// Zurück aus dem Hintergrund oder dem Seitenspeicher des Browsers
+window.addEventListener("pageshow", (e) => { if (e.persisted) phone.wake(); });
+window.addEventListener("online", () => phone.wake());
+document.addEventListener("visibilitychange", () => phone.wake());

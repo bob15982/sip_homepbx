@@ -69,7 +69,7 @@ class ProvisionStore:
         if (
             not self.active
             or not self.token
-            or not secrets.compare_digest(token, self.token)
+            or not secrets.compare_digest(token.encode(), self.token.encode())
             or self.fetches >= MAX_FETCHES
         ):
             return None

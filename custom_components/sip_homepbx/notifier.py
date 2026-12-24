@@ -50,7 +50,7 @@ async def async_notify_call(
         mobile = service.startswith("mobile_app_")
         if repeat and not mobile:
             continue
-        if kind == "answered":
+        if kind == "answered":  # angenommen, oder es klingelt nirgends mehr
             if mobile:
                 await _call(
                     hass,
