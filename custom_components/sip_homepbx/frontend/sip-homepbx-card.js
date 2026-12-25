@@ -1,6 +1,6 @@
 /* SIP HomePBX – Telefon-Karte für das Dashboard. Findet die Entitäten selbst (Plattform sip_homepbx).
    Bedienung wie eine Handy-Telefon-App, Farben und Flächen aus den Variablen der Seite. */
-const VERSION = "0.32.0";
+const VERSION = "0.32.1";
 const DOMAIN = "sip_homepbx";
 const NAV = [
   ["start", "Start", "mdi:home"],

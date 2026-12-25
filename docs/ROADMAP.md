@@ -23,7 +23,7 @@ Stand: 24.12.2026. Alles hier wurde Schritt für Schritt abgestimmt.
 - **Dashboard:** eigene Telefon-Karte mit Hörer.
 - **Name:** SIP HomePBX, interner Name `sip_homepbx`.
 
-## Stand 25.12.2026 (Integration 0.32.0, App 0.17.0)
+## Stand 25.12.2026 (Integration 0.32.1, App 0.17.0)
 
 Fertig: Grundgerüst, Asterisk-App, Nebenstellen (auch für Personen), Anschlüsse mit Anbieter-Vorlagen, Handy-Setup per QR-Code, Meldungen, Anrufliste, Telefonbuch, Anrufbeantworter, Sperrliste, Nicht stören, Rufumleitung, Fernwahl, Sperren, Rufnummer unterdrücken, Anrufen/Auflegen, Ansage, Türklingel-Anruf mit Ziffer, Durchsage (*80), Telefon-Karte, Blueprints, Anleitung, Anrufliste löschen, Telefonieren im Browser (WebRTC), Annehmen per Benachrichtigung, neue Telefon-Karte mit Bedienung wie auf dem Handy, genauer Gesprächsstand je Nebenstelle, Grund bei gescheiterten Anrufen, mehrere Handys gleichzeitig, Karte auf Englisch, Aufbewahrung der Nachrichten, Verwaltung nur für Administratoren, internes Passwort erneuern, automatische Tests.
 

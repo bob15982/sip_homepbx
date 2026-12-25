@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
+from ipaddress import ip_address, ip_network
 import logging
 import re
 from typing import Any
@@ -63,6 +64,19 @@ _LOGGER = logging.getLogger(__name__)
 
 APP_UNIQUE_ID = "homepbx_app"
 APP_HOSTS = {"127.0.0.1", "localhost"}
+# Internes Netz von Home Assistant OS: Mit dieser Adresse meldet sich die App selbst
+APP_NETWORK = ip_network("172.30.32.0/23")
+
+
+def _is_own_app(entry: ConfigEntry) -> bool:
+    """Läuft die Anlage in der mitgelieferten App auf diesem Home Assistant?"""
+    host = str(entry.data.get(CONF_HOST))
+    if entry.unique_id == APP_UNIQUE_ID or host in APP_HOSTS:
+        return True
+    try:
+        return ip_address(host) in APP_NETWORK
+    except ValueError:
+        return False
 
 PASSWORD_SELECTOR = TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD))
 
@@ -86,7 +100,7 @@ class SipHomePbxOptionsFlow(OptionsFlowWithReload):
     ) -> ConfigFlowResult:
         """Passwort zwischen Integration und App erneuern."""
         entry = self.config_entry
-        if entry.unique_id != APP_UNIQUE_ID and entry.data.get(CONF_HOST) not in APP_HOSTS:
+        if not _is_own_app(entry):
             return self.async_abort(reason="not_app")
         errors: dict[str, str] = {}
         if user_input is not None:

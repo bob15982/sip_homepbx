@@ -54,6 +54,17 @@ async def test_keep_days(hass, pbx) -> None:
     assert not (pbx.messages / old).exists()
 
 
+@pytest.mark.parametrize(
+    ("host", "reason"), [("172.30.32.1", None), ("192.0.2.5", "not_app"), ("pbx.example", "not_app")]
+)
+async def test_renew_only_own_app(hass, pbx, host, reason) -> None:
+    options = hass.config_entries.options
+    hass.config_entries.async_update_entry(pbx.entry, data={**pbx.entry.data, "host": host})
+    flow = await options.async_init(pbx.entry.entry_id)
+    flow = await options.async_configure(flow["flow_id"], {"next_step_id": "renew_key"})
+    assert flow.get("reason") == reason
+
+
 async def test_renew_password(hass, pbx) -> None:
     entry = pbx.entry
 

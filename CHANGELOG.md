@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.32.1
+
+- Behoben: *Internes Passwort erneuern* erkannte die eigene App nicht, wenn sie sich selbst bei Home Assistant gemeldet hatte.
+
 ## 0.32.0
 - Neu: Die Anrufliste zeigt, warum ein Anruf nicht zustande kam: besetzt, keine Antwort, abgelehnt, nicht erreichbar, Nummer nicht vergeben oder selbst aufgelegt. Mit der App ab 0.17.0 stehen dort auch gesperrte Ziele.
 - Neu: Tippen mehrere Personen auf die Meldung, klingelt es bei allen, bis zu vier Handys gleichzeitig (App ab 0.17.0). Wer zuerst annimmt, bekommt den Anruf.

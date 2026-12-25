@@ -36,7 +36,7 @@ if TYPE_CHECKING:
     from .coordinator import PbxCoordinator
 
 _LOGGER = logging.getLogger(__name__)
-CARD_VERSION = "0.32.0"
+CARD_VERSION = "0.32.1"
 FRONTEND = Path(__file__).parent / "frontend"
 FRONTEND_FILES = ("sip-homepbx-card.js", "sip-homepbx-phone.js", "sip-homepbx-en.js", "jssip.min.js")
 PROTOCOL = "sip"
