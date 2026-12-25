@@ -36,9 +36,9 @@ if TYPE_CHECKING:
     from .coordinator import PbxCoordinator
 
 _LOGGER = logging.getLogger(__name__)
-CARD_VERSION = "0.31.0"
+CARD_VERSION = "0.32.0"
 FRONTEND = Path(__file__).parent / "frontend"
-FRONTEND_FILES = ("sip-homepbx-card.js", "sip-homepbx-phone.js", "jssip.min.js")
+FRONTEND_FILES = ("sip-homepbx-card.js", "sip-homepbx-phone.js", "sip-homepbx-en.js", "jssip.min.js")
 PROTOCOL = "sip"
 MAX_MESSAGE = 65536
 
@@ -90,7 +90,7 @@ class AnswerLinks:
         if steps:
             # Nur wenn das Annehmen nicht geklappt hat, im Protokoll von Home Assistant zeigen
             text = " ".join(steps)
-            good = "ton " in text or (channel in self._answered and "annehmen " not in text)
+            good = "ton " in text or ("abgelehnt " in text and "fehler " not in text) or (channel in self._answered and "annehmen " not in text)
             level = logging.DEBUG if good else logging.WARNING
             _LOGGER.log(level, "Seite zum Annehmen, Zeiten seit dem Klingeln: %s", ", ".join(steps))
         self._answered.discard(channel)

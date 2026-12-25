@@ -1,0 +1,31 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<!-- Testseite für die Telefon-Karte: nachgespieltes Home Assistant, alle Namen und Nummern sind erfunden -->
+<body style="margin:0;padding:14px;--bg:#12161c;--fg:#eef2f7;--mut:#a3adbb;--glass:rgba(255,255,255,.065);--line:rgba(255,255,255,.1);background:var(--bg)">
+<script>const q=new URLSearchParams(location.search),dark=true;customElements.define('ha-icon',class extends HTMLElement{});</script>
+<script type="module">
+await import('/card.js');
+const P='sip_homepbx',now=Date.now(),iso=(h)=>new Date(now-h*36e5).toISOString();
+const E={},S={},D={hub:{id:'hub',name:'HomePBX'}};let n=0;
+const add=(id,key,state,attributes={},dev='hub')=>{E[id]={entity_id:id,platform:P,translation_key:key,device_id:dev};S[id]={entity_id:id,state:String(state),attributes,last_updated:'t'+(n++)}};
+window.setS=(id,state,attr)=>{S[id]={...S[id],state:state??S[id].state,attributes:{...S[id].attributes,...attr},last_updated:'t'+(n++)};push()};
+add('binary_sensor.v','connected','on');add('binary_sensor.t','trunk_connected','on',{friendly_name:'Anschluss dg Verbunden'});
+for(const[x,l,s]of[['10','Handy','idle'],['20','Küche','idle'],['99','Tablet','offline']]){D['d'+x]={id:'d'+x,name:'Nebenstelle '+x};add('sensor.n'+x,'extension_status',s,{nummer:x,bezeichnung:l},'d'+x);add('switch.d'+x,'dnd',x==='20'?'on':'off',{},'d'+x);add('button.q'+x,'phone_setup','unknown',{},'d'+x)}
+add('sensor.a','active_calls',0);
+const c=(h,r,nr,ns,d,name='')=>({zeit:iso(h),richtung:r,nummer:nr,nebenstelle:ns,dauer:d,name});
+window.LOG=[c(.2,'eingehend','030 23125 014','10',161,'Anna Beispiel'),c(.4,'verpasst','+493023125014','',0,'Anna Beispiel'),{...c(.5,'ausgehend','03023125014','20',0,'Anna Beispiel'),grund:'besetzt'},c(1,'verpasst','030 23125 077','',0),c(2,'verpasst','Unbekannt','',0),c(26,'ausgehend','030 23125 230','20',4000,'Praxis Muster'),c(27,'intern','20','10',12),c(80,'ausgehend','0171 39200 21','20',61,'Jonas Test'),c(81,'eingehend','030 23125 555','→ 0171 39200 21',30),...Array.from({length:14},(_,i)=>c(100+i,'ausgehend','030 23125 3'+(10+i),'20',5))];
+add('sensor.l','call_log','x',{anrufe:LOG});
+add('sensor.b','phonebook',4,{eintraege:[['Anna Beispiel','030 23125 014'],['Autohaus Muster','030 23125 120'],['Jonas Test','0171 39200 21'],['Özgür Probe','0171 39200 45'],['Praxis Muster','030 23125 230']].map(([name,nummer])=>({name,nummer}))});
+add('sensor.m','voicemail_messages',2,{nachrichten:[{id:'m1',name:'Anna Beispiel',nummer:'030 23125 014',zeit:iso(1),sekunden:24},{id:'m2',name:'',nummer:'Unbekannt',zeit:iso(28),sekunden:9}]});
+add('sensor.s','blocklist',1,{nummern:[{nummer:'030 23125 999',name:''}]});
+add('switch.vm','voicemail','on');add('number.vm','voicemail_after',20,{min:5,max:60});add('select.g','voicemail_greeting','default',{options:['default','own']});add('number.k','voicemail_keep',0,{min:0,max:365});add('text.g','voicemail_text','Hallo & <b>',{max:255});
+add('switch.f','forward','off');add('text.f','forward_number','0171 39200 21');add('number.f','forward_after',20,{min:5,max:60});
+add('switch.di','dial','off');add('text.dn','dial_numbers','0171 39200 21, 0171 39200 22');add('text.dp','dial_pin','****');
+for(const[k,s]of[['hide_number','on'],['allow_international','off'],['allow_premium','off'],['allow_emergency','on'],['push','on']])add('switch.'+k,k,s);
+add('image.q','setup_qr','x');
+window.CALLS=[];
+window.H=()=>({states:{...S,'sun.sun':{state:'below_horizon',attributes:{}}},entities:E,devices:D,areas:{},themes:{darkMode:dark},user:{id:'x',is_admin:q.get('a')!=='0'},locale:{language:q.get('l')||'de'},language:q.get('l')||'de',config:{external_url:window.EXT||'https://pbx.example.test'},hassUrl:p=>location.origin+p,connection:{subscribeEvents(){}},
+ callWS:async m=>{if(m.type==='auth/sign_path')return{path:'/tone.wav'};if(m.type==='sip_homepbx/webphone')return{available:false};return{}},callService:async(d,s,x)=>{CALLS.push([d,s,x]);if(window.FAIL)throw new Error('Test-Fehler');if(d==='homeassistant')setS(x.entity_id,s==='turn_on'?'on':'off')}});
+const push=()=>{window.c.hass=H()};
+window.c=document.createElement('sip-homepbx-card');window.c.setConfig({});document.body.append(window.c);push();
+window.SR=s=>window.c.shadowRoot.querySelector(s);window.READY=1;
+</script>

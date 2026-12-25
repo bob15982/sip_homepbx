@@ -223,6 +223,26 @@ async def async_remove_extension(hass: HomeAssistant, name: str) -> None:
         raise AppSetupError("save_failed") from err
 
 
+@_one_at_a_time
+async def async_renew_ari_password(hass: HomeAssistant) -> str:
+    """Erzeuge ein neues Passwort für die interne Schnittstelle und starte die App neu."""
+    manager = await _manager(hass)
+    password = secrets.token_hex(24)
+    try:
+        info = await manager.async_get_addon_info()
+        options = {**(info.options or {}), "ari_password": password}
+        await manager.async_set_addon_options(options)
+    except Exception as err:  # noqa: BLE001
+        _LOGGER.warning("Internes Passwort konnte nicht gespeichert werden: %s", type(err).__name__)
+        raise AppSetupError("save_failed") from err
+    try:
+        await manager.async_restart_addon()
+    except Exception as err:  # noqa: BLE001
+        # Das neue Passwort ist gespeichert und gilt ab dem nächsten Start der App
+        _LOGGER.warning("App konnte nicht neu gestartet werden: %s", type(err).__name__)
+    return password
+
+
 async def async_get_debug(hass: HomeAssistant) -> bool:
     """Lies, ob das SIP-Protokoll der App an ist."""
     manager = await _manager(hass)

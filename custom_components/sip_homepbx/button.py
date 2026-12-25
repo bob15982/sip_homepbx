@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from homeassistant.components.button import ButtonEntity
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.exceptions import Unauthorized
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
@@ -54,4 +55,9 @@ class SetupButton(CoordinatorEntity[PbxCoordinator], ButtonEntity):
         )
 
     async def async_press(self) -> None:
+        # Der QR-Code enthält den Zugang der Nebenstelle: nur für Administratoren
+        if self._context and self._context.user_id:
+            user = await self.hass.auth.async_get_user(self._context.user_id)
+            if user is None or not user.is_admin:
+                raise Unauthorized(context=self._context)
         await async_create_qr(self.hass, self._ext)

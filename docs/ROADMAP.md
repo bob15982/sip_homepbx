@@ -23,9 +23,9 @@ Stand: 24.12.2026. Alles hier wurde Schritt für Schritt abgestimmt.
 - **Dashboard:** eigene Telefon-Karte mit Hörer.
 - **Name:** SIP HomePBX, interner Name `sip_homepbx`.
 
-## Stand 24.12.2026 (Integration 0.31.0, App 0.16.1)
+## Stand 25.12.2026 (Integration 0.32.0, App 0.17.0)
 
-Fertig: Grundgerüst, Asterisk-App, Nebenstellen (auch für Personen), Anschlüsse mit Anbieter-Vorlagen, Handy-Setup per QR-Code, Meldungen, Anrufliste, Telefonbuch, Anrufbeantworter, Sperrliste, Nicht stören, Rufumleitung, Fernwahl, Sperren, Rufnummer unterdrücken, Anrufen/Auflegen, Ansage, Türklingel-Anruf mit Ziffer, Durchsage (*80), Telefon-Karte, Blueprints, Anleitung, Anrufliste löschen, Telefonieren im Browser (WebRTC), Annehmen per Benachrichtigung, neue Telefon-Karte mit Bedienung wie auf dem Handy, genauer Gesprächsstand je Nebenstelle.
+Fertig: Grundgerüst, Asterisk-App, Nebenstellen (auch für Personen), Anschlüsse mit Anbieter-Vorlagen, Handy-Setup per QR-Code, Meldungen, Anrufliste, Telefonbuch, Anrufbeantworter, Sperrliste, Nicht stören, Rufumleitung, Fernwahl, Sperren, Rufnummer unterdrücken, Anrufen/Auflegen, Ansage, Türklingel-Anruf mit Ziffer, Durchsage (*80), Telefon-Karte, Blueprints, Anleitung, Anrufliste löschen, Telefonieren im Browser (WebRTC), Annehmen per Benachrichtigung, neue Telefon-Karte mit Bedienung wie auf dem Handy, genauer Gesprächsstand je Nebenstelle, Grund bei gescheiterten Anrufen, mehrere Handys gleichzeitig, Karte auf Englisch, Aufbewahrung der Nachrichten, Verwaltung nur für Administratoren, internes Passwort erneuern, automatische Tests.
 
 ## Bestätigt mit echten Anrufen
 
@@ -35,6 +35,7 @@ Fertig: Grundgerüst, Asterisk-App, Nebenstellen (auch für Personen), Anschlüs
 
 ## Offen, braucht echte Anrufe
 
+- Mehrere Handys gleichzeitig über die Meldung (an der Testanlage geprüft)
 - Anruf aus der neuen Karte über eine Nebenstelle (klingelt, wählt, verbunden mit Dauer)
 - Anruf über die Meldung annehmen (erster Versuch gescheitert, in 0.30.1/0.16.1 überarbeitet)
 - Browser-Telefonie im Mobilfunk: mit VPN und ohne VPN über IPv6
@@ -46,7 +47,7 @@ Fertig: Grundgerüst, Asterisk-App, Nebenstellen (auch für Personen), Anschlüs
 ## Danach
 
 - Weitere Personen anlegen, sobald alles getestet ist
-- Mehrere Handys gleichzeitig: Tippen zwei Personen auf die Meldung, bekommt bisher nur die erste Seite den Anruf
+- Meldungen und Entitäten außerhalb der Karte ganz auf Englisch (bisher teils nur Deutsch)
 
 ## Offen, braucht eine Entscheidung
 
@@ -57,7 +58,7 @@ Fertig: Grundgerüst, Asterisk-App, Nebenstellen (auch für Personen), Anschlüs
 ## Technische Schulden
 
 - ~~Veraltetes `via_device`~~ (erledigt in 0.20.1/0.21.0, `via_device_id`, Home Assistant ab 2026.8).
-- Passwort der internen Schnittstelle (ARI) erneuern (Entscheidung: nur diese, Nebenstellen bleiben). App-Option `ari_password` und Eintrag in der Integration müssen gleich bleiben.
+- ~~Passwort der internen Schnittstelle (ARI) erneuern~~ (seit 0.32.0 unter Konfigurieren, *Internes Passwort erneuern*).
 - GitHub verlangt bis 06.02.2027 Zwei-Faktor-Anmeldung (richtet der Betreiber selbst ein).
 
 ## Offene Punkte

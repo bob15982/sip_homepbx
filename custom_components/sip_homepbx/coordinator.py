@@ -31,6 +31,7 @@ from .api import AriAuthError, AriClient, AriConnectionError, AriError
 from .const import (
     APP_VERSION_VARIABLE,
     BOOT_SECONDS,
+    PUSH_APP_VERSION,
     PUSH_VARIABLE,
     WEB_APP_VERSION,
     REQUIRED_APP_VERSION,
@@ -160,7 +161,8 @@ class PbxCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             "extensions": extensions,
             "trunks": trunks,
             "trunk_reg": trunk_reg,
-            "calls": len(channels),
+            # Platzhalter der Anlage (Local) sind keine Gespräche
+            "calls": sum(not str(c.get("name")).startswith("Local/") for c in channels),
             "started": started,
         }
 
@@ -207,7 +209,7 @@ class PbxCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     @property
     def push_active(self) -> bool:
         """Klingelt der Platzhalter für den Hörer im Browser mit?"""
-        return bool(self.web) and self.has_app(REQUIRED_APP_VERSION) and self.rules.push_wire_value(
+        return bool(self.web) and self.has_app(PUSH_APP_VERSION) and self.rules.push_wire_value(
             set((self.data or {}).get("extensions") or ())
         ) == "1"
 

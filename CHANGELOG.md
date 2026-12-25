@@ -1,5 +1,15 @@
 # Änderungen
 
+## 0.32.0
+- Neu: Die Anrufliste zeigt, warum ein Anruf nicht zustande kam: besetzt, keine Antwort, abgelehnt, nicht erreichbar, Nummer nicht vergeben oder selbst aufgelegt. Mit der App ab 0.17.0 stehen dort auch gesperrte Ziele.
+- Neu: Tippen mehrere Personen auf die Meldung, klingelt es bei allen, bis zu vier Handys gleichzeitig (App ab 0.17.0). Wer zuerst annimmt, bekommt den Anruf.
+- Neu: Die Telefon-Karte und die Seite zum Annehmen gibt es auch auf Englisch. Die Sprache kommt aus Home Assistant.
+- Neu: Nachrichten auf dem Anrufbeantworter können nach einer Zahl von Tagen von selbst gelöscht werden. Ab Werk ist das aus.
+- Neu: Unter Konfigurieren lässt sich das interne Passwort zwischen Integration und App erneuern.
+- Sicherheit: Nebenstellen anlegen, löschen und QR-Codes erzeugen können nur noch Administratoren.
+- Behoben: "Aktive Gespräche" zählt interne Platzhalter der Anlage nicht mehr mit.
+- Intern: Automatische Tests bei jeder Änderung.
+
 ## 0.31.0
 - Neu: Die Telefon-Karte lässt sich jetzt bedienen wie die Telefon-App auf dem Handy, mit Start, Wähltasten, Kontakten und Anrufbeantworter. Farben und Flächen kommen weiter vom Dashboard.
 - Neu: Suche über Kontakte und Anrufe, Menü mit drei Punkten für Einstellungen, Nebenstellen, Sperrliste, Ansage und das Löschen der Anrufliste.

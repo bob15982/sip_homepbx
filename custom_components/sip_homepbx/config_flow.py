@@ -38,6 +38,7 @@ from .app_setup import (
     async_get_trunks,
     async_remove_extension,
     async_remove_trunk,
+    async_renew_ari_password,
     async_save_extension,
     async_save_trunk,
     async_set_debug,
@@ -77,8 +78,30 @@ class SipHomePbxOptionsFlow(OptionsFlowWithReload):
         """Menü: Meldungen, Anschluss einrichten, Anschluss entfernen."""
         return self.async_show_menu(
             step_id="init",
-            menu_options=["notify", "ext_data", "persons", "ext_remove", "trunk_provider", "trunk_remove", "debug"],
+            menu_options=["notify", "ext_data", "persons", "ext_remove", "trunk_provider", "trunk_remove", "debug", "renew_key"],
         )
+
+    async def async_step_renew_key(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Passwort zwischen Integration und App erneuern."""
+        entry = self.config_entry
+        if entry.unique_id != APP_UNIQUE_ID and entry.data.get(CONF_HOST) not in APP_HOSTS:
+            return self.async_abort(reason="not_app")
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            # Erst entladen, damit niemand mehr mit dem alten Passwort anklopft
+            entries = self.hass.config_entries
+            await entries.async_unload(entry.entry_id)
+            try:
+                password = await async_renew_ari_password(self.hass)
+                entries.async_update_entry(entry, data={**entry.data, CONF_PASSWORD: password})
+            except AppSetupError as err:
+                errors["base"] = str(err)
+            await entries.async_setup(entry.entry_id)
+            if not errors:
+                return self.async_abort(reason="key_renewed")
+        return self.async_show_form(step_id="renew_key", data_schema=vol.Schema({}), errors=errors)
 
     async def async_step_trunk_provider(
         self, user_input: dict[str, Any] | None = None

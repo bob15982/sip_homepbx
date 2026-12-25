@@ -1,6 +1,6 @@
 /* SIP HomePBX – Telefon-Karte für das Dashboard. Findet die Entitäten selbst (Plattform sip_homepbx).
    Bedienung wie eine Handy-Telefon-App, Farben und Flächen aus den Variablen der Seite. */
-const VERSION = "0.31.0";
+const VERSION = "0.32.0";
 const DOMAIN = "sip_homepbx";
 const NAV = [
   ["start", "Start", "mdi:home"],
@@ -15,12 +15,22 @@ const DIR = {
   intern: ["mdi:phone-in-talk", "Intern"],
   verpasst: ["mdi:phone-missed", "Verpasst"],
 };
+/* Warum ein Anruf nicht zustande kam */
+const REASON = {
+  besetzt: "besetzt", keine_antwort: "keine Antwort", abgelehnt: "abgelehnt", nicht_erreichbar: "nicht erreichbar", falsche_nummer: "Nummer nicht vergeben", aufgelegt: "selbst aufgelegt",
+  gesperrt: "gesperrt", gesperrt_ausland: "Ausland ist gesperrt", gesperrt_teuer: "teure Nummern sind gesperrt", gesperrt_notruf: "Notruf ist gesperrt",
+};
 const STATE_WORD = { idle: "frei", in_call: "im Gespräch", offline: "offline", unavailable: "nicht erreichbar", unknown: "nicht erreichbar" };
 const KEYS = [["1", ""], ["2", "ABC"], ["3", "DEF"], ["4", "GHI"], ["5", "JKL"], ["6", "MNO"], ["7", "PQRS"], ["8", "TUV"], ["9", "WXYZ"], ["*", ""], ["0", "+"], ["#", ""]];
 const PAGE = 15;
 const VIA_KEY = "sip_homepbx_via";
 const HERE = "here";
 const LONG_MS = 500;
+
+/* Die Texte stehen auf Deutsch im Code. Für andere Sprachen kommt die englische Liste dazu. */
+let LANG = "de", EN = null;
+const t = (text, ...args) => ((LANG !== "de" && EN && EN[text]) || text).replace(/\{(\d)\}/g, (_, i) => args[i] ?? "");
+const loc = () => (LANG === "de" ? "de" : LANG);
 
 const esc = (s) =>
   String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -68,6 +78,9 @@ class SipHomepbxCard extends HTMLElement {
 
   set hass(hass) {
     this._hass = hass;
+    const lang = String(hass.language || (hass.locale && hass.locale.language) || "de");
+    LANG = /^de\b/i.test(lang) ? "de" : lang;
+    if (LANG !== "de" && !EN) import(`/${DOMAIN}/sip-homepbx-en.js?v=${VERSION}`).then((m) => { EN = m.EN; this._sig = ""; this.hass = this._hass; }).catch(() => {});
     if (!this._ready) this._build();
     if (this._phone) this._phone.hass = hass; else this._phoneInit();
     const sig = this._signature();
@@ -121,7 +134,7 @@ class SipHomepbxCard extends HTMLElement {
   _signature() {
     this._ent = this._entities();
     const ids = Object.values(this._ent).flat();
-    return ids.map((id) => { const s = this._hass.states[id]; return s ? id + "=" + s.state + "|" + s.last_updated : id; }).join(";") + "#" + (this._isDark() ? 1 : 0);
+    return ids.map((id) => { const s = this._hass.states[id]; return s ? id + "=" + s.state + "|" + s.last_updated : id; }).join(";") + "#" + (this._isDark() ? 1 : 0) + LANG + (EN ? 1 : 0);
   }
 
   /* Nur echte Texteingaben halten das Neuzeichnen auf, keine Schalter. Die Rufnummer merkt sich die Karte selbst. */
@@ -251,10 +264,10 @@ dialog{color:inherit;border:0;padding:0;margin:0;position:fixed;inset:0;width:10
 @media(max-height:680px){#ph.k .av{display:none}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
-<div id="head"><div class="top"><label class="srch s">${ic("mdi:magnify")}<input id="q" type="search" placeholder="Kontakte durchsuchen" aria-label="Kontakte und Anrufe durchsuchen" autocomplete="off" enterkeyhint="search"><button id="sx" data-a="clearq" aria-label="Suche leeren" hidden>${ic("mdi:close")}</button></label>
-<div id="menuwrap"><button class="ib s" id="mb" data-a="menu" aria-label="Weitere Funktionen" aria-haspopup="menu" aria-expanded="false">${ic("mdi:dots-vertical")}</button><div class="menu" id="menu" role="menu" hidden></div></div></div>
+<div id="head"><div class="top"><label class="srch s">${ic("mdi:magnify")}<input id="q" type="search" placeholder="${t("Kontakte durchsuchen")}" aria-label="${t("Kontakte und Anrufe durchsuchen")}" autocomplete="off" enterkeyhint="search"><button id="sx" data-a="clearq" aria-label="${t("Suche leeren")}" hidden>${ic("mdi:close")}</button></label>
+<div id="menuwrap"><button class="ib s" id="mb" data-a="menu" aria-label="${t("Weitere Funktionen")}" aria-haspopup="menu" aria-expanded="false">${ic("mdi:dots-vertical")}</button><div class="menu" id="menu" role="menu" hidden></div></div></div>
 <div class="nav s" id="nav" role="tablist"></div></div>
-<div class="top" id="back" hidden><button class="ib s" data-a="view" data-v="start" aria-label="Zurück">${ic("mdi:arrow-left")}</button><span class="title">Einstellungen</span></div>
+<div class="top" id="back" hidden><button class="ib s" data-a="view" data-v="start" aria-label="${t("Zurück")}">${ic("mdi:arrow-left")}</button><span class="title">${t("Einstellungen")}</span></div>
 <div id="live"></div><div id="main"></div><dialog id="dlg"></dialog><dialog id="ph"></dialog>`;
     const r = this.shadowRoot;
     r.addEventListener("click", (e) => this._click(e));
@@ -293,8 +306,11 @@ dialog{color:inherit;border:0;padding:0;margin:0;position:fixed;inset:0;width:10
     this.toggleAttribute("dark", this._isDark());
     this._down_ = this._down();
     const set = this._view === "set", msgs = this._msgList().length;
+    const q = $("#q"); q.placeholder = t("Kontakte durchsuchen"); q.setAttribute("aria-label", t("Kontakte und Anrufe durchsuchen"));
+    $("#sx").setAttribute("aria-label", t("Suche leeren")); $("#mb").setAttribute("aria-label", t("Weitere Funktionen"));
+    $("#back button").setAttribute("aria-label", t("Zurück")); $("#back .title").textContent = t("Einstellungen");
     $("#head").hidden = set; $("#back").hidden = !set;
-    $("#nav").innerHTML = NAV.map(([k, n, i]) => `<button role="tab" aria-selected="${k === this._view && !this._q}" class="${k === this._view && !this._q ? "on" : ""}" data-a="view" data-v="${k}">${ic(i)}${n}${k === "msgs" && msgs ? `<i aria-label="${msgs} Nachrichten">${msgs}</i>` : ""}</button>`).join("");
+    $("#nav").innerHTML = NAV.map(([k, n, i]) => `<button role="tab" aria-selected="${k === this._view && !this._q}" class="${k === this._view && !this._q ? "on" : ""}" data-a="view" data-v="${k}">${ic(i)}${t(n)}${k === "msgs" && msgs ? `<i aria-label="${t("{0} Nachrichten", msgs)}">${msgs}</i>` : ""}</button>`).join("");
     this._renderLive();
     const main = $("#main"), act = this.shadowRoot.activeElement, foc = act && act.id === "pnum" ? [act.selectionStart, act.selectionEnd] : null;
     main.innerHTML = this._q && !set ? this._results() : { start: () => this._start(), dial: () => this._dial(), cons: () => this._cons(), msgs: () => this._msgs(), set: () => this._settings() }[this._view]();
@@ -316,14 +332,14 @@ dialog{color:inherit;border:0;padding:0;margin:0;position:fixed;inset:0;width:10
     const m = this.shadowRoot.querySelector("#menu"); m.hidden = !open;
     this.shadowRoot.querySelector("#mb").setAttribute("aria-expanded", String(open));
     if (open) m.innerHTML = [["set", "mdi:cog-outline", "Einstellungen"], ["ext", "mdi:phone-classic", "Nebenstellen"], ["bl", "mdi:phone-cancel", "Sperrliste"], ["announce", "mdi:bullhorn-outline", "Ansage sprechen", this._down_], ["clearlog", "mdi:delete-outline", "Anrufliste löschen", !this._attr("call_log", "anrufe").length, "del"]]
-      .map(([a, i, t, off, c]) => `<button role="menuitem" class="${c || ""}" data-a="m-${a}" ${off ? "disabled" : ""}>${ic(i)}${t}</button>`).join("");
+      .map(([a, i, x, off, c]) => `<button role="menuitem" class="${c || ""}" data-a="m-${a}" ${off ? "disabled" : ""}>${ic(i)}${t(x)}</button>`).join("");
   }
 
   /* ---------- Bausteine ---------- */
   _missed() { return this._attr("call_log", "anrufe").filter((c) => c.richtung === "verpasst"); }
   _msgList() { return this._attr("voicemail_messages", "nachrichten"); }
   _book() { return this._attr("phonebook", "eintraege"); }
-  _extName(num) { const e = this._extensions().find((x) => x.num === String(num)); return e ? e.label || `Nebenstelle ${e.num}` : ""; }
+  _extName(num) { const e = this._extensions().find((x) => x.num === String(num)); return e ? e.label || t("Nebenstelle {0}", e.num) : ""; }
   _nameFor(number) {
     const k = plain(number); if (!k) return "";
     const hit = this._book().find((x) => plain(x.nummer) === k);
@@ -339,11 +355,16 @@ dialog{color:inherit;border:0;padding:0;margin:0;position:fixed;inset:0;width:10
   _val(key) { const s = this._st(this._one(key)); return !s || s.state === "unknown" || s.state === "unavailable" ? "" : s.state; }
   _tel(key, label) {
     const id = this._one(key); if (!this._st(id)) return "";
-    return `<label class="set s"><span class="t"><b>${esc(label)}</b></span><input class="f" data-a="set" data-id="${id}" type="tel" value="${esc(this._val(key))}" placeholder="Nummer" style="width:52%"></label>`;
+    return `<label class="set s"><span class="t"><b>${esc(label)}</b></span><input class="f" data-a="set" data-id="${id}" type="tel" value="${esc(this._val(key))}" placeholder="${t("Nummer")}" style="width:52%"></label>`;
   }
   _secs(key, label) {
     const id = this._one(key); const s = this._st(id); if (!s) return "";
     return `<label class="set s"><span class="t"><b>${esc(label)}</b></span><input class="f" data-a="setnum" data-id="${id}" type="number" inputmode="numeric" min="${s.attributes.min ?? 0}" max="${s.attributes.max ?? 999}" value="${esc(this._val(key))}" style="width:84px;text-align:right"><span>s</span></label>`;
+  }
+  /* Nachrichten nach einigen Tagen von selbst löschen, 0 = nie */
+  _keepRow() {
+    const id = this._one("voicemail_keep"), s = this._st(id); if (!s) return "";
+    return `<label class="set s"><span class="t"><b>${t("Nachrichten löschen nach")}</b><small>${t("0 = nie von selbst löschen")}</small></span><input class="f" data-a="keep" data-id="${id}" type="number" inputmode="numeric" min="0" max="${s.attributes.max ?? 365}" value="${esc(this._val("voicemail_keep"))}" style="width:84px;text-align:right"><span>${t("Tage")}</span></label>`;
   }
   _editRow(key, label, value, title = label) {
     if (!this._st(this._one(key))) return "";
@@ -354,23 +375,23 @@ dialog{color:inherit;border:0;padding:0;margin:0;position:fixed;inset:0;width:10
     const s = this._st(this._one("allow_emergency"));
     if (!s || s.state !== "off") return "";
     return short
-      ? `<div class="box1"><b>Notruf gesperrt.</b> Anrufe auf 110 und 112 aus den Nebenstellen kommen nicht durch. Im Notfall das Mobiltelefon benutzen oder in den Einstellungen unter „Anrufe und Kosten“ freigeben.</div>`
-      : `<div class="box1" style="margin:0"><b>Achtung:</b> Solange der Notruf-Schalter aus ist, bekommen 110 und 112 aus allen Nebenstellen ein Besetztzeichen.</div>`;
+      ? `<div class="box1"><b>${t("Notruf gesperrt.")}</b> ${t("Anrufe auf 110 und 112 aus den Nebenstellen kommen nicht durch. Im Notfall das Mobiltelefon benutzen oder in den Einstellungen unter „Anrufe und Kosten“ freigeben.")}</div>`
+      : `<div class="box1" style="margin:0"><b>${t("Achtung:")}</b> ${t("Solange der Notruf-Schalter aus ist, bekommen 110 und 112 aus allen Nebenstellen ein Besetztzeichen.")}</div>`;
   }
   _status() {
     const exts = this._extensions(), reach = exts.filter((e) => e.state === "idle" || e.state === "in_call").length, trunk = this._st(this._one("trunk_connected"));
-    const sub = `${reach} von ${exts.length} Nebenstellen erreichbar`;
-    if (this._down_) return `<div class="box1"><b>Anlage nicht erreichbar</b><small>Die Telefonanlage antwortet nicht. Telefonieren ist gerade nicht möglich.</small></div>`;
-    if (trunk && trunk.state !== "on") return `<div class="box1" style="--c:var(--warn)"><b>Anschluss gestört</b><small>${esc((trunk.attributes.friendly_name || "Anschluss").replace(/\s*Verbunden$/i, ""))} ist nicht verbunden. ${sub}.</small></div>`;
+    const sub = t("{0} von {1} Nebenstellen erreichbar", reach, exts.length);
+    if (this._down_) return `<div class="box1"><b>${t("Anlage nicht erreichbar")}</b><small>${t("Die Telefonanlage antwortet nicht. Telefonieren ist gerade nicht möglich.")}</small></div>`;
+    if (trunk && trunk.state !== "on") return `<div class="box1" style="--c:var(--warn)"><b>${t("Anschluss gestört")}</b><small>${t("{0} ist nicht verbunden.", esc((trunk.attributes.friendly_name || t("Anschluss")).replace(/\s*(Verbunden|Connected)$/i, "")))} ${sub}.</small></div>`;
     const busy = exts.some((e) => e.state === "in_call") || Number(this._val("active_calls")) > 0;
-    return `<button class="stat" data-a="m-ext" aria-label="Nebenstellen öffnen"><span class="dot ${busy ? "call" : "ok"}"></span>${busy ? "Gespräch läuft" : "Alles bereit"} · ${sub}</button>`;
+    return `<button class="stat" data-a="m-ext" aria-label="${t("Nebenstellen öffnen")}"><span class="dot ${busy ? "call" : "ok"}"></span>${busy ? t("Gespräch läuft") : t("Alles bereit")} · ${sub}</button>`;
   }
   /* Laufende Gespräche an den Telefonen im Haus */
   _renderLive() {
     const box = this.shadowRoot.querySelector("#live"), list = this._extensions().filter((e) => e.call || e.state === "in_call");
     box.innerHTML = this._view === "set" ? "" : list.map((e) => {
       const who = e.call ? this._partner(e.call) : "";
-      return `<div class="live"><span class="dot call"></span><button class="t" ${e.call ? `data-a="showcall" data-v="${esc(e.num)}"` : "disabled style=\"opacity:1\""}><b>${esc(who || "Gespräch")}</b><small>${esc(this._extTitle(e.num))} · <span data-live="${esc(e.num)}">${esc(this._liveWord(e))}</span></small></button><button class="cb" style="color:var(--bad);margin:0" data-a="hangup" data-v="${esc(e.num)}" aria-label="Auflegen">${ic("mdi:phone-hangup")}</button></div>`;
+      return `<div class="live"><span class="dot call"></span><button class="t" ${e.call ? `data-a="showcall" data-v="${esc(e.num)}"` : "disabled style=\"opacity:1\""}><b>${esc(who || t("Gespräch"))}</b><small>${esc(this._extTitle(e.num))} · <span data-live="${esc(e.num)}">${esc(this._liveWord(e))}</span></small></button><button class="cb" style="color:var(--bad);margin:0" data-a="hangup" data-v="${esc(e.num)}" aria-label="${t("Auflegen")}">${ic("mdi:phone-hangup")}</button></div>`;
     }).join("");
     const run = list.some((e) => e.call && e.call.phase === "verbunden");
     if (run && !this._liveTick) this._liveTick = setInterval(() => {
@@ -378,26 +399,26 @@ dialog{color:inherit;border:0;padding:0;margin:0;position:fixed;inset:0;width:10
     }, 1000);
     if (!run && this._liveTick) { clearInterval(this._liveTick); this._liveTick = null; }
   }
-  _extTitle(num) { const e = this._extensions().find((x) => x.num === String(num)); return e && e.label ? `${e.label} (${e.num})` : `Nebenstelle ${num}`; }
-  _partner(call) { return call.name || this._extName(call.nummer) || call.nummer || "Unbekannt"; }
+  _extTitle(num) { const e = this._extensions().find((x) => x.num === String(num)); return e && e.label ? `${e.label} (${e.num})` : t("Nebenstelle {0}", num); }
+  _partner(call) { return call.name || this._extName(call.nummer) || call.nummer || t("Unbekannt"); }
   _since(call) { return clock((Date.now() - new Date(call.seit).getTime()) / 1000); }
   _liveWord(e) {
-    const c = e.call; if (!c) return "im Gespräch";
-    return c.phase === "verbunden" ? this._since(c) : c.phase === "waehlt" ? "wählt" : c.richtung === "ausgehend" ? "klingelt, bitte abnehmen" : "klingelt";
+    const c = e.call; if (!c) return t("im Gespräch");
+    return c.phase === "verbunden" ? this._since(c) : c.phase === "waehlt" ? t("wählt") : c.richtung === "ausgehend" ? t("klingelt, bitte abnehmen") : t("klingelt");
   }
 
   /* ---------- Start: Anrufliste ---------- */
-  _fmtTime(ts) { const d = new Date(ts); return isNaN(d) ? "" : d.toLocaleTimeString("de", { hour: "2-digit", minute: "2-digit" }); }
+  _fmtTime(ts) { const d = new Date(ts); return isNaN(d) ? "" : d.toLocaleTimeString(loc(), { hour: "2-digit", minute: "2-digit" }); }
   _day(d) {
-    const t = new Date(), y = new Date(); y.setDate(t.getDate() - 1);
-    return dayKey(d) === dayKey(t) ? "Heute" : dayKey(d) === dayKey(y) ? "Gestern" : "Älter";
+    const now = new Date(), y = new Date(); y.setDate(now.getDate() - 1);
+    return dayKey(d) === dayKey(now) ? "Heute" : dayKey(d) === dayKey(y) ? "Gestern" : "Älter";
   }
   _when(ts, long) {
     const d = new Date(ts); if (isNaN(d)) return "";
     const day = this._day(d);
-    return (day === "Älter" ? d.toLocaleDateString("de", { weekday: "short", day: "2-digit", month: "2-digit" }) + ", " : long ? day + ", " : "") + this._fmtTime(ts);
+    return (day === "Älter" ? d.toLocaleDateString(loc(), { weekday: "short", day: "2-digit", month: "2-digit" }) + ", " : long ? t(day) + ", " : "") + this._fmtTime(ts);
   }
-  _ns(x) { return !x ? "" : this._phone && this._phone.ext === String(x) ? "Browser" : /^\d+$/.test(x) ? `Nebenstelle ${x}` : String(x); }
+  _ns(x) { return !x ? "" : this._phone && this._phone.ext === String(x) ? t("Browser") : x === "Fernwahl" ? t("Fernwahl") : /^\d+$/.test(x) ? t("Nebenstelle {0}", x) : String(x); }
   /* Anrufe nach Tagen, dieselbe Nummer hintereinander zusammengefasst */
   _groups(filter) {
     const all = this._attr("call_log", "anrufe").filter((c) => !filter || c.richtung === filter).slice().sort((a, b) => new Date(b.zeit) - new Date(a.zeit));
@@ -412,35 +433,35 @@ dialog{color:inherit;border:0;padding:0;margin:0;position:fixed;inset:0;width:10
     return groups;
   }
   _callRow(c, long) {
-    const known = hasNumber(c.nummer), name = c.name || (known ? this._nameFor(c.nummer) : ""), title = name || (known ? c.nummer : "Unbekannt");
+    const known = hasNumber(c.nummer), name = c.name || (known ? this._nameFor(c.nummer) : ""), title = name || (known ? c.nummer : t("Unbekannt"));
     const [icon, word] = DIR[c.richtung] || ["mdi:phone", ""], key = "c" + c.zeit + (c.nummer || ""), open = this._row === key;
     this._rows[key] = { ...c, name, known };
-    return `<div class="row s ${c.richtung === "verpasst" ? "mis" : ""}"><div class="rh"><button class="rm" data-a="row" data-v="${esc(key)}" aria-expanded="${open}">${avatar(name)}<span class="t"><b>${esc(title)}${c.all.length > 1 ? ` (${c.all.length})` : ""}</b><small><ha-icon icon="${icon}" title="${word}"></ha-icon>${esc([this._when(c.zeit, long), this._ns(c.nebenstelle)].filter(Boolean).join(" · "))}</small></span></button>${known ? this._callBtn(c.nummer, title) : ""}</div>${open ? this._callMore(key) : ""}</div>`;
+    return `<div class="row s ${c.richtung === "verpasst" ? "mis" : ""}"><div class="rh"><button class="rm" data-a="row" data-v="${esc(key)}" aria-expanded="${open}">${avatar(name)}<span class="t"><b>${esc(title)}${c.all.length > 1 ? ` (${c.all.length})` : ""}</b><small><ha-icon icon="${icon}" title="${t(word)}"></ha-icon>${esc([this._when(c.zeit, long), this._ns(c.nebenstelle)].filter(Boolean).join(" · "))}</small></span></button>${known ? this._callBtn(c.nummer, title) : ""}</div>${open ? this._callMore(key) : ""}</div>`;
   }
-  _callBtn(number, title, off) { return `<button class="cb" data-a="call" data-v="${esc(number)}" aria-label="${esc(title)} anrufen" ${off || this._down_ ? "disabled" : ""}>${ic("mdi:phone")}</button>`; }
+  _callBtn(number, title, off) { return `<button class="cb" data-a="call" data-v="${esc(number)}" aria-label="${t("{0} anrufen", esc(title))}" ${off || this._down_ ? "disabled" : ""}>${ic("mdi:phone")}</button>`; }
   _callMore(key) {
     const c = this._rows[key], ext = c.richtung === "intern", inBook = c.known && this._book().some((k) => plain(k.nummer) === plain(c.nummer)), blocked = c.known && this._isBlocked(c.nummer);
-    const dur = (x) => (x.dauer ? `${clock(x.dauer)} min` : x.richtung === "verpasst" ? "verpasst" : "nicht verbunden");
+    const dur = (x) => (x.dauer ? `${clock(x.dauer)} min` : x.richtung === "verpasst" ? t("verpasst") : t(REASON[x.grund] || t("nicht verbunden")));
     const lines = c.all.length > 1
-      ? c.all.slice(0, 6).map((x) => `${ic((DIR[x.richtung] || ["mdi:phone"])[0])}${esc(this._when(x.zeit, true))} · ${dur(x)}`).join("<br>") + (c.all.length > 6 ? `<br>und ${c.all.length - 6} weitere` : "")
-      : `${esc((DIR[c.richtung] || ["", ""])[1])} · Dauer: ${dur(c)}`;
-    const b = (a, i, t, cls = "", off = "") => `<button class="${cls}" data-a="${a}" data-v="${esc(key)}" ${off}>${ic(i)}${t}</button>`;
-    return `<div class="more"><p>${c.known ? esc(ext ? `Nebenstelle ${c.nummer}` : c.nummer) + "<br>" : "Ohne Rufnummer, daher kein Rückruf möglich.<br>"}${lines}</p><div class="ac">${c.known ? b("r-call", "mdi:phone", "Anrufen", "go", this._down_ ? "disabled" : "") + (ext ? "" : b("r-save", inBook ? "mdi:account-edit" : "mdi:account-plus", "Kontakt") + b(blocked ? "r-free" : "r-block", blocked ? "mdi:phone-check" : "mdi:phone-cancel", blocked ? "Freigeben" : "Sperren")) : ""}${b("r-del", "mdi:delete-outline", "Löschen", "del")}</div></div>`;
+      ? c.all.slice(0, 6).map((x) => `${ic((DIR[x.richtung] || ["mdi:phone"])[0])}${esc(this._when(x.zeit, true))} · ${dur(x)}`).join("<br>") + (c.all.length > 6 ? `<br>${t("und {0} weitere", c.all.length - 6)}` : "")
+      : `${esc(t((DIR[c.richtung] || ["", ""])[1]))} · ${c.dauer ? t("Dauer: {0}", dur(c)) : dur(c)}`;
+    const b = (a, i, x, cls = "", off = "") => `<button class="${cls}" data-a="${a}" data-v="${esc(key)}" ${off}>${ic(i)}${t(x)}</button>`;
+    return `<div class="more"><p>${c.known ? esc(ext ? t("Nebenstelle {0}", c.nummer) : c.nummer) + "<br>" : t("Ohne Rufnummer, daher kein Rückruf möglich.") + "<br>"}${lines}</p><div class="ac">${c.known ? b("r-call", "mdi:phone", "Anrufen", "go", this._down_ ? "disabled" : "") + (ext ? "" : b("r-save", inBook ? "mdi:account-edit" : "mdi:account-plus", "Kontakt") + b(blocked ? "r-free" : "r-block", blocked ? "mdi:phone-check" : "mdi:phone-cancel", blocked ? "Freigeben" : "Sperren")) : ""}${b("r-del", "mdi:delete-outline", "Löschen", "del")}</div></div>`;
   }
   _start() {
     const missed = this._missed().length, groups = this._groups(this._filter);
     this._rows = {};
-    let h = this._sosWarn(true) + this._status() + `<div class="chips" role="group" aria-label="Anrufe filtern">${FILTERS.map(([k, n]) => `<button class="chip ${k === this._filter ? "on" : "s"}" aria-pressed="${k === this._filter}" data-a="filter" data-v="${k}">${n}${k === "verpasst" && missed ? ` ${missed}` : ""}</button>`).join("")}</div>`;
+    let h = this._sosWarn(true) + this._status() + `<div class="chips" role="group" aria-label="${t("Anrufe filtern")}">${FILTERS.map(([k, n]) => `<button class="chip ${k === this._filter ? "on" : "s"}" aria-pressed="${k === this._filter}" data-a="filter" data-v="${k}">${t(n)}${k === "verpasst" && missed ? ` ${missed}` : ""}</button>`).join("")}</div>`;
     let left = this._lim, more = false, i = 0;
     const icon = { Heute: "mdi:calendar-today", Gestern: "mdi:calendar-arrow-left", "Älter": "mdi:calendar-clock" };
     for (const g of groups) {
       if (left <= 0) { more = true; break; }
       if (g.items.length > left) more = true;
-      h += `<h3 class="${i++ ? "" : "f"}">${ic(icon[g.day])}${g.day}</h3><div class="lst">${g.items.slice(0, left).map((c) => this._callRow(c)).join("")}</div>`;
+      h += `<h3 class="${i++ ? "" : "f"}">${ic(icon[g.day])}${t(g.day)}</h3><div class="lst">${g.items.slice(0, left).map((c) => this._callRow(c)).join("")}</div>`;
       left -= g.items.length;
     }
-    if (!groups.length) h += `<div class="none s" style="margin-top:8px">${ic("mdi:phone-log")}<b>${this._filter ? "Hier ist nichts" : "Noch keine Anrufe"}</b>${this._filter ? "Es gibt keine Anrufe dieser Art." : "Deine Anrufe erscheinen hier von selbst."}</div>`;
-    if (more) h += `<button class="gb w" style="margin-top:10px" data-a="more">Mehr anzeigen</button>`;
+    if (!groups.length) h += `<div class="none s" style="margin-top:8px">${ic("mdi:phone-log")}<b>${this._filter ? t("Hier ist nichts") : t("Noch keine Anrufe")}</b>${this._filter ? t("Es gibt keine Anrufe dieser Art.") : t("Deine Anrufe erscheinen hier von selbst.")}</div>`;
+    if (more) h += `<button class="gb w" style="margin-top:10px" data-a="more">${t("Mehr anzeigen")}</button>`;
     return h;
   }
 
@@ -451,15 +472,15 @@ dialog{color:inherit;border:0;padding:0;margin:0;position:fixed;inset:0;width:10
     const people = this._book().filter((k) => hit(k.name, k.nummer)), exts = this._extensions().filter((e) => hit(e.label, e.num));
     this._rows = {};
     const calls = this._groups("").flatMap((g) => g.items).filter((c) => hit(c.name || this._nameFor(c.nummer), c.nummer || "")).slice(0, 20);
-    if (!people.length && !exts.length && !calls.length) return `<div class="none s">${ic("mdi:magnify")}<b>Nichts gefunden</b>Kein Kontakt und kein Anruf passt dazu.</div>`;
-    return (people.length || exts.length ? `<h3 class="f">${ic("mdi:account-multiple")}Kontakte</h3><div class="lst">${people.map((k) => this._conRow(k)).join("")}${exts.map((e) => this._extRow(e)).join("")}</div>` : "") + (calls.length ? `<h3>${ic("mdi:phone-log")}Anrufe</h3><div class="lst">${calls.map((c) => this._callRow(c, true)).join("")}</div>` : "");
+    if (!people.length && !exts.length && !calls.length) return `<div class="none s">${ic("mdi:magnify")}<b>${t("Nichts gefunden")}</b>${t("Kein Kontakt und kein Anruf passt dazu.")}</div>`;
+    return (people.length || exts.length ? `<h3 class="f">${ic("mdi:account-multiple")}${t("Kontakte")}</h3><div class="lst">${people.map((k) => this._conRow(k)).join("")}${exts.map((e) => this._extRow(e)).join("")}</div>` : "") + (calls.length ? `<h3>${ic("mdi:phone-log")}${t("Anrufe")}</h3><div class="lst">${calls.map((c) => this._callRow(c, true)).join("")}</div>` : "");
   }
 
   /* ---------- Wähltasten ---------- */
   _phoneLine() {
     const p = this._phone;
-    if (!this._secure()) return "öffnet den Browser";
-    return p && p.outdated ? "neue Version: Seite neu laden" : !p || p.reg === "connecting" ? "verbindet …" : p.reg === "ready" || !p.ringHere ? "bereit" : "gerade nicht erreichbar";
+    if (!this._secure()) return t("öffnet den Browser");
+    return p && p.outdated ? t("neue Version: Seite neu laden") : !p || p.reg === "connecting" ? t("verbindet …") : p.reg === "ready" || !p.ringHere ? t("bereit") : t("gerade nicht erreichbar");
   }
   _canHere() { return this._secure() || !!this._safeUrl(); }
   /* Gewähltes Telefon; ist es offline, das nächste, das geht */
@@ -472,13 +493,13 @@ dialog{color:inherit;border:0;padding:0;margin:0;position:fixed;inset:0;width:10
   }
   _dial() {
     const via = this._via(), ex = this._extensions();
-    const opt = (v, t, s, off) => `<button class="${v === via ? "on" : "s"}" data-a="via" data-v="${esc(v)}" aria-pressed="${v === via}" ${off ? "disabled" : ""}>${esc(t)}<small>${esc(s)}</small></button>`;
-    return `${this._down_ ? this._status() : ""}<div class="numrow"><span></span><input id="pnum" type="tel" inputmode="none" autocomplete="off" placeholder="Nummer eingeben" aria-label="Rufnummer" value="${esc(this._num)}"><button id="pdel" data-a="back1" data-long="clear" aria-label="Letzte Ziffer löschen, lange drücken löscht alles" style="visibility:${this._num ? "visible" : "hidden"}">${ic("mdi:backspace-outline")}</button></div>
+    const opt = (v, x, s, off) => `<button class="${v === via ? "on" : "s"}" data-a="via" data-v="${esc(v)}" aria-pressed="${v === via}" ${off ? "disabled" : ""}>${esc(x)}<small>${esc(s)}</small></button>`;
+    return `${this._down_ ? this._status() : ""}<div class="numrow"><span></span><input id="pnum" type="tel" inputmode="none" autocomplete="off" placeholder="${t("Nummer eingeben")}" aria-label="${t("Rufnummer")}" value="${esc(this._num)}"><button id="pdel" data-a="back1" data-long="clear" aria-label="${t("Letzte Ziffer löschen, lange drücken löscht alles")}" style="visibility:${this._num ? "visible" : "hidden"}">${ic("mdi:backspace-outline")}</button></div>
 <div class="sug" id="sug"></div>${this._keysHtml()}
-<div class="via"><small>Anrufen über<span id="preg">${via === HERE ? this._phoneLine() : ""}</span></small><div>${this._canHere() ? opt(HERE, "Dieses", "Gerät") : ""}${ex.map((e) => { const off = e.state !== "idle" && e.state !== "in_call"; return opt(e.num, e.num, off ? STATE_WORD[e.state] || e.state : e.label || "Telefon", off); }).join("")}</div></div>
-<button class="big go" id="pgo" data-a="dialnow" ${this._down_ || !via ? "disabled" : ""}>${ic("mdi:phone")}Anrufen</button>`;
+<div class="via"><small>${t("Anrufen über")}<span id="preg">${via === HERE ? this._phoneLine() : ""}</span></small><div>${this._canHere() ? opt(HERE, t("Dieses"), t("Gerät")) : ""}${ex.map((e) => { const off = e.state !== "idle" && e.state !== "in_call"; return opt(e.num, e.num, off ? t(STATE_WORD[e.state] || e.state) : e.label || t("Telefon"), off); }).join("")}</div></div>
+<button class="big go" id="pgo" data-a="dialnow" ${this._down_ || !via ? "disabled" : ""}>${ic("mdi:phone")}${t("Anrufen")}</button>`;
   }
-  _keysHtml() { return `<div class="keys">${KEYS.map(([k, l]) => `<button class="s" data-k="${k}" ${k === "0" ? 'data-long="plus"' : ""} aria-label="${{ "*": "Stern", "#": "Raute" }[k] || k}"><b>${k}</b><small>${l}</small></button>`).join("")}</div>`; }
+  _keysHtml() { return `<div class="keys">${KEYS.map(([k, l]) => `<button class="s" data-k="${k}" ${k === "0" ? 'data-long="plus"' : ""} aria-label="${t({ "*": t("Stern"), "#": t("Raute") }[k] || k)}"><b>${k}</b><small>${l}</small></button>`).join("")}</div>`; }
   _type(k) {
     const n = this.shadowRoot.querySelector("#pnum"); if (!n) return;
     const foc = this.shadowRoot.activeElement === n, a = foc ? n.selectionStart : this._num.length, b = foc ? n.selectionEnd : a;
@@ -497,58 +518,58 @@ dialog{color:inherit;border:0;padding:0;margin:0;position:fixed;inset:0;width:10
     const d = this._num.replace(/\D/g, ""), p = plain(this._num) || d;
     let hit = null;
     if (d) {
-      const all = this._book().map((k) => ({ n: k.name, r: k.nummer })).concat(this._extensions().map((e) => ({ n: e.label || `Nebenstelle ${e.num}`, r: e.num, int: 1 })));
+      const all = this._book().map((k) => ({ n: k.name, r: k.nummer })).concat(this._extensions().map((e) => ({ n: e.label || t("Nebenstelle {0}", e.num), r: e.num, int: 1 })));
       const rank = (k) => { const r = plain(k.r); return r === p ? 0 : r.startsWith(p) ? 1 : !/[*#+]/.test(this._num) && k.n.split(/[\s-]+/).some((w) => t9(w).startsWith(d)) ? 2 : d.length > 2 && r.includes(p) ? 3 : 9; };
       hit = all.map((k) => ({ ...k, s: rank(k) })).filter((k) => k.s < 9).sort((a, b) => a.s - b.s || a.n.localeCompare(b.n, "de"))[0];
     }
-    box.innerHTML = hit ? `<div class="row s"><div class="rh"><button class="rm" data-a="take" data-v="${esc(hit.r)}" aria-label="${esc(hit.n)} übernehmen">${avatar(hit.n)}<span class="t"><b>${esc(hit.n)}</b><small>${hit.int ? "Nebenstelle " : ""}${esc(hit.r)}</small></span></button>${this._callBtn(hit.r, hit.n)}</div></div>` : "";
+    box.innerHTML = hit ? `<div class="row s"><div class="rh"><button class="rm" data-a="take" data-v="${esc(hit.r)}" aria-label="${t("{0} übernehmen", esc(hit.n))}">${avatar(hit.n)}<span class="t"><b>${esc(hit.n)}</b><small>${hit.int ? t("Nebenstelle {0}", esc(hit.r)) : esc(hit.r)}</small></span></button>${this._callBtn(hit.r, hit.n)}</div></div>` : "";
   }
 
   /* ---------- Kontakte ---------- */
   _conRow(k) {
     const key = "k" + k.nummer, open = this._row === key;
     this._rows[key] = k;
-    const b = (a, i, t, cls = "", off = "") => `<button class="${cls}" data-a="${a}" data-v="${esc(key)}" ${off}>${ic(i)}${t}</button>`;
+    const b = (a, i, x, cls = "", off = "") => `<button class="${cls}" data-a="${a}" data-v="${esc(key)}" ${off}>${ic(i)}${t(x)}</button>`;
     return `<div class="row s"><div class="rh"><button class="rm" data-a="row" data-v="${esc(key)}" aria-expanded="${open}">${avatar(k.name)}<span class="t"><b>${esc(k.name)}</b><small>${esc(k.nummer)}</small></span></button>${this._callBtn(k.nummer, k.name)}</div>${open ? `<div class="more"><div class="ac">${b("r-call", "mdi:phone", "Anrufen", "go", this._down_ ? "disabled" : "")}${b("k-edit", "mdi:pencil", "Bearbeiten")}${b("k-del", "mdi:delete-outline", "Löschen", "del")}</div></div>` : ""}</div>`;
   }
   _extRow(e) {
     const off = e.state !== "idle";
-    return `<div class="row s"><div class="rh"><div class="rm">${avatar(e.label)}<span class="t"><b>${esc(e.label || `Nebenstelle ${e.num}`)}</b><small>Nebenstelle ${esc(e.num)} · ${STATE_WORD[e.state] || esc(e.state)}</small></span></div>${this._callBtn(e.num, e.label || e.num, off)}</div></div>`;
+    return `<div class="row s"><div class="rh"><div class="rm">${avatar(e.label)}<span class="t"><b>${esc(e.label || t("Nebenstelle {0}", e.num))}</b><small>${t("Nebenstelle {0}", esc(e.num))} · ${t(STATE_WORD[e.state] || "") || esc(e.state)}</small></span></div>${this._callBtn(e.num, e.label || e.num, off)}</div></div>`;
   }
   _cons() {
     this._rows = {};
-    let h = `<button class="pri" data-a="addcontact">${ic("mdi:account-plus")}Kontakt erstellen</button>`, letter = "";
+    let h = `<button class="pri" data-a="addcontact">${ic("mdi:account-plus")}${t("Kontakt erstellen")}</button>`, letter = "";
     const book = this._book().slice().sort((a, b) => a.name.localeCompare(b.name, "de", { sensitivity: "base" }));
     for (const k of book) {
       const m = fold(k.name)[0] || "#", l = /[a-z]/.test(m) ? m.toUpperCase() : "#";
       if (l !== letter) { h += `${letter ? "</div>" : ""}<div class="let">${l}</div><div class="lst">`; letter = l; }
       h += this._conRow(k);
     }
-    if (letter) h += "</div>"; else h += `<div class="none s" style="margin-top:12px">${ic("mdi:account-multiple")}<b>Noch keine Kontakte</b>Lege den ersten Kontakt an, dann zeigt die Anrufliste seinen Namen.</div>`;
+    if (letter) h += "</div>"; else h += `<div class="none s" style="margin-top:12px">${ic("mdi:account-multiple")}<b>${t("Noch keine Kontakte")}</b>${t("Lege den ersten Kontakt an, dann zeigt die Anrufliste seinen Namen.")}</div>`;
     const ex = this._extensions();
-    return h + (ex.length ? `<h3>${ic("mdi:phone-classic")}Im Haus</h3><div class="lst">${ex.map((e) => this._extRow(e)).join("")}</div>` : "");
+    return h + (ex.length ? `<h3>${ic("mdi:phone-classic")}${t("Im Haus")}</h3><div class="lst">${ex.map((e) => this._extRow(e)).join("")}</div>` : "");
   }
   _editContact(name = "", number = "", old = "") {
-    this._dialog(old ? "Kontakt bearbeiten" : "Kontakt speichern", [{ label: "Name", value: name, req: 1 }, { label: "Rufnummer", type: "tel", value: number, req: 1 }], "Speichern", async ([n, r]) => {
+    this._dialog(old ? t("Kontakt bearbeiten") : t("Kontakt speichern"), [{ label: t("Name"), value: name, req: 1 }, { label: t("Rufnummer"), type: "tel", value: number, req: 1 }], t("Speichern"), async ([n, r]) => {
       if (!(await this._svc("phonebook_set", { name: n, number: r }))) return false;
       // Neue Nummer: den alten Eintrag erst entfernen, wenn der neue gespeichert ist
       if (old && plain(old) !== plain(r)) await this._svc("phonebook_remove", { name_or_number: old });
       return true;
-    }, { busy: "Wird gespeichert …" });
+    }, { busy: t("Wird gespeichert …") });
   }
 
   /* ---------- Anrufbeantworter ---------- */
   _msgs() {
     const list = this._msgList(), on = this._val("voicemail") === "on", after = this._val("voicemail_after");
-    let h = this._sw(this._one("voicemail"), "Anrufbeantworter", on ? `Nimmt nach ${after || "der eingestellten Zahl"} Sekunden ab` : "Ist ausgeschaltet");
-    h += `<h3>${ic("mdi:message-text")}Nachrichten</h3>`;
-    if (!list.length) return h + `<div class="none s">${ic("mdi:voicemail")}<b>Keine Nachrichten</b>${on ? "Hier erscheinen Nachrichten, die Anrufer hinterlassen." : "Schalte den Anrufbeantworter ein, damit Anrufer dir etwas aufsprechen können."}</div>`;
+    let h = this._sw(this._one("voicemail"), t("Anrufbeantworter"), on ? t("Nimmt nach {0} Sekunden ab", after || "?") : t("Ist ausgeschaltet"));
+    h += `<h3>${ic("mdi:message-text")}${t("Nachrichten")}</h3>`;
+    if (!list.length) return h + `<div class="none s">${ic("mdi:voicemail")}<b>${t("Keine Nachrichten")}</b>${on ? t("Hier erscheinen Nachrichten, die Anrufer hinterlassen.") : t("Schalte den Anrufbeantworter ein, damit Anrufer dir etwas aufsprechen können.")}</div>`;
     h += `<div class="lst">${list.slice(0, 30).map((m) => {
-      const known = hasNumber(m.nummer), title = m.name || (known ? this._nameFor(m.nummer) || m.nummer : "Unbekannt"), a = this._aud && this._aud.dataset.id === m.id ? this._aud : null;
+      const known = hasNumber(m.nummer), title = m.name || (known ? this._nameFor(m.nummer) || m.nummer : t("Unbekannt")), a = this._aud && this._aud.dataset.id === m.id ? this._aud : null;
       return `<div class="vm s"><div class="vh">${avatar(m.name || (known ? this._nameFor(m.nummer) : ""))}<span class="t"><b>${esc(title)}</b><small>${esc(this._when(m.zeit, true))}${known && title !== m.nummer ? ` · ${esc(m.nummer)}` : ""}</small></span></div>
-<div class="pl" data-msg="${esc(m.id)}" data-len="${Number(m.sekunden) || 0}"><button class="pb" data-a="play" data-v="${esc(m.id)}" aria-label="${a && !a.paused ? "Pause" : "Abspielen"}">${ic(a && !a.paused ? "mdi:pause" : "mdi:play")}</button><input type="range" min="0" max="1000" step="1" value="0" data-a="seek" aria-label="Position" ${a ? "" : "disabled"}><span>${clock(m.sekunden)}</span></div>
-<div class="two">${known ? `<button class="gb" data-a="call" data-v="${esc(m.nummer)}" ${this._down_ ? "disabled" : ""}>${ic("mdi:phone", "color:var(--ok)")}Zurückrufen</button>` : ""}<button class="gb del" data-a="delmsg" data-v="${esc(m.id)}">${ic("mdi:delete-outline")}Löschen</button></div></div>`;
-    }).join("")}</div>${list.length > 1 ? `<button class="gb dl" style="margin-top:12px" data-a="delall">${ic("mdi:delete-sweep-outline")}Alle löschen</button>` : ""}`;
+<div class="pl" data-msg="${esc(m.id)}" data-len="${Number(m.sekunden) || 0}"><button class="pb" data-a="play" data-v="${esc(m.id)}" aria-label="${a && !a.paused ? t("Pause") : t("Abspielen")}">${ic(a && !a.paused ? "mdi:pause" : "mdi:play")}</button><input type="range" min="0" max="1000" step="1" value="0" data-a="seek" aria-label="${t("Position")}" ${a ? "" : "disabled"}><span>${clock(m.sekunden)}</span></div>
+<div class="two">${known ? `<button class="gb" data-a="call" data-v="${esc(m.nummer)}" ${this._down_ ? "disabled" : ""}>${ic("mdi:phone", "color:var(--ok)")}${t("Zurückrufen")}</button>` : ""}<button class="gb del" data-a="delmsg" data-v="${esc(m.id)}">${ic("mdi:delete-outline")}${t("Löschen")}</button></div></div>`;
+    }).join("")}</div>${list.length > 1 ? `<button class="gb dl" style="margin-top:12px" data-a="delall">${ic("mdi:delete-sweep-outline")}${t("Alle löschen")}</button>` : ""}`;
     setTimeout(() => this._progress(), 0);
     return h;
   }
@@ -560,33 +581,34 @@ dialog{color:inherit;border:0;padding:0;margin:0;position:fixed;inset:0;width:10
     bar.disabled = false; if (!this._drag) { bar.value = pct * 10; bar.style.setProperty("--p", pct + "%"); }
     row.querySelector("span").textContent = `${clock(a.currentTime)} / ${clock(Math.round(len))}`;
     const want = a.paused ? "mdi:play" : "mdi:pause", i = btn.querySelector("ha-icon");
-    if (i.getAttribute("icon") !== want) { i.setAttribute("icon", want); i.icon = want; btn.setAttribute("aria-label", a.paused ? "Abspielen" : "Pause"); }
+    if (i.getAttribute("icon") !== want) { i.setAttribute("icon", want); i.icon = want; btn.setAttribute("aria-label", a.paused ? t("Abspielen") : t("Pause")); }
   }
 
   /* ---------- Einstellungen ---------- */
   _settings() {
     const s = (k, l, sub) => this._sw(this._one(k), l, sub), off = this._down_ ? "disabled" : "";
     const sec = (id, icon, title, html) => (html ? `<h3 id="${id}">${ic(icon)}${title}</h3>${html}` : ""), lst = (x) => (x ? `<div class="lst">${x}</div>` : "");
-    const qr = this._st(this._one("setup_qr"));
+    const adm = !this._hass.user || this._hass.user.is_admin !== false;
+    const qr = adm && this._st(this._one("setup_qr"));
     let ext = "";
-    if (qr && qr.attributes.nebenstelle && qr.attributes.entity_picture) ext += `<div class="qr s" id="qrbox"><b>QR-Code für Nebenstelle ${esc(qr.attributes.nebenstelle)}</b><br><img alt="QR-Code" src="${esc(this._hass.hassUrl(qr.attributes.entity_picture))}"><br><small>In Linphone: Fernkonfiguration abrufen, QR-Code scannen. Gilt nur einmal.</small><br><button class="gb" data-a="clearqr" style="margin-top:8px">Ausblenden</button></div>`;
-    ext += lst(this._extensions().map((e) => `<div class="ext s"><div class="exh"><span class="dot ${this._down_ ? "" : e.state === "idle" ? "ok" : e.state === "in_call" ? "call" : ""}"></span><div class="t"><b>${esc(e.num)}${e.label ? ` · ${esc(e.label)}` : ""}</b><small>${STATE_WORD[e.state] || esc(e.state)}</small></div>${e.qr ? `<button class="gb" data-a="qr" data-v="${esc(e.num)}" ${off}>${ic("mdi:qrcode")}QR-Code</button>` : ""}</div>${e.dnd ? `<label class="exb ${this._down_ ? "dis" : ""}"><span>Nicht stören</span><span class="sw"><input type="checkbox" role="switch" aria-label="Nicht stören für ${esc(e.num)}" data-a="toggle" data-id="${e.dnd}" ${this._st(e.dnd)?.state === "on" ? "checked" : ""} ${off}><i></i></span></label>` : ""}</div>`).join("")) || `<div class="empty">Noch keine Nebenstellen.</div>`;
-    ext += `<div class="btns" style="margin-top:10px"><button class="pri" data-a="addext" ${off}>${ic("mdi:plus")}Anlegen</button><button class="gb dl" data-a="delext" ${off || (this._extensions().length ? "" : "disabled")}>${ic("mdi:delete-outline")}Nebenstelle löschen …</button></div><p class="note">Nicht stören: Das Telefon klingelt bei Anrufen von außen nicht. Durchsage mit eigener Stimme: am Telefon *80 wählen.</p>`;
+    if (qr && qr.attributes.nebenstelle && qr.attributes.entity_picture) ext += `<div class="qr s" id="qrbox"><b>${t("QR-Code für Nebenstelle {0}", esc(qr.attributes.nebenstelle))}</b><br><img alt="${t("QR-Code")}" src="${esc(this._hass.hassUrl(qr.attributes.entity_picture))}"><br><small>${t("In Linphone: Fernkonfiguration abrufen, QR-Code scannen. Gilt nur einmal.")}</small><br><button class="gb" data-a="clearqr" style="margin-top:8px">${t("Ausblenden")}</button></div>`;
+    ext += lst(this._extensions().map((e) => `<div class="ext s"><div class="exh"><span class="dot ${this._down_ ? "" : e.state === "idle" ? "ok" : e.state === "in_call" ? "call" : ""}"></span><div class="t"><b>${esc(e.num)}${e.label ? ` · ${esc(e.label)}` : ""}</b><small>${t(STATE_WORD[e.state] || "") || esc(e.state)}</small></div>${e.qr && adm ? `<button class="gb" data-a="qr" data-v="${esc(e.num)}" ${off}>${ic("mdi:qrcode")}${t("QR-Code")}</button>` : ""}</div>${e.dnd ? `<label class="exb ${this._down_ ? "dis" : ""}"><span>${t("Nicht stören")}</span><span class="sw"><input type="checkbox" role="switch" aria-label="${t("Nicht stören für {0}", esc(e.num))}" data-a="toggle" data-id="${e.dnd}" ${this._st(e.dnd)?.state === "on" ? "checked" : ""} ${off}><i></i></span></label>` : ""}</div>`).join("")) || `<div class="empty">${t("Noch keine Nebenstellen.")}</div>`;
+    ext += `${adm ? `<div class="btns" style="margin-top:10px"><button class="pri" data-a="addext" ${off}>${ic("mdi:plus")}${t("Anlegen")}</button><button class="gb dl" data-a="delext" ${off || (this._extensions().length ? "" : "disabled")}>${ic("mdi:delete-outline")}${t("Nebenstelle löschen …")}</button></div>` : ""}<p class="note">${t("Nicht stören: Das Telefon klingelt bei Anrufen von außen nicht. Durchsage mit eigener Stimme: am Telefon *80 wählen.")}</p>`;
     const g = this._one("voicemail_greeting"), gs = this._st(g), nums = this._val("dial_numbers").split(/[,;\n]+/).filter(hasNumber).length, bl = this._attr("blocklist", "nummern");
-    return sec("s-ext", "mdi:phone-classic", "Nebenstellen", ext)
-      + sec("s-fwd", "mdi:phone-forward", "Rufumleitung", lst(s("forward", "Rufumleitung", "Wenn niemand abnimmt") + this._tel("forward_number", "Zielnummer") + this._secs("forward_after", "Wartezeit")))
-      + sec("s-ab", "mdi:voicemail", "Anrufbeantworter", lst(s("voicemail", "Anrufbeantworter", "Nimmt nach der Wartezeit ab") + this._secs("voicemail_after", "Wartezeit") + (gs ? `<label class="set s"><span class="t"><b>Ansage</b></span><select class="f" data-a="select" data-id="${g}">${(gs.attributes.options || []).map((o) => `<option value="${esc(o)}" ${o === gs.state ? "selected" : ""}>${o === "own" ? "Eigene Aufnahme" : "Standardansage"}</option>`).join("")}</select></label>` : "") + this._editRow("voicemail_text", "Text der Ansage", "Bearbeiten", "Text der Standardansage")) + `<p class="note">Eigene Ansage: am Telefon *99 wählen und nach dem Ton sprechen, mit *98 anhören.</p>`)
-      + sec("s-dial", "mdi:phone-dial", "Fernwahl", lst(s("dial", "Fernwahl", "Von erlaubten Handynummern per PIN") + this._editRow("dial_numbers", "Erlaubte Nummern", nums ? `${nums} ${nums === 1 ? "Nummer" : "Nummern"}` : "Keine") + this._editRow("dial_pin", "PIN", "Ändern", "PIN ändern")))
-      + sec("s-cost", "mdi:shield-lock-outline", "Anrufe und Kosten", lst(s("hide_number", "Rufnummer unterdrücken", "Ausgehende Anrufe ohne Absendernummer") + s("allow_international", "Ausland erlauben") + s("allow_premium", "Teure Nummern erlauben", "0900, 0137, 0190, 118") + s("allow_emergency", "Notruf 110/112 erlauben") + this._sosWarn(false)))
-      + sec("s-bl", "mdi:phone-cancel", "Sperrliste", (lst(bl.map((b) => `<div class="set s"><div class="t"><b>${esc(b.name || b.nummer)}</b><small>${b.name ? esc(b.nummer) : "gesperrt"}</small></div><button class="gb" data-a="unblock" data-v="${esc(b.nummer)}">Freigeben</button></div>`).join("")) || `<div class="empty">Keine gesperrten Nummern.</div>`) + `<button class="gb" style="margin-top:10px" data-a="block">${ic("mdi:plus")}Nummer sperren</button>`)
-      + sec("s-ans", "mdi:cellphone", "Anrufe annehmen", lst(s("push", "Anrufe per Benachrichtigung", "Antippen öffnet den Hörer im Browser") + (this._secure() ? `<label class="set s"><span class="t"><b>Auf diesem Gerät klingeln</b><small>Im Browser, solange diese Seite offen ist</small></span><span class="sw"><input type="checkbox" role="switch" data-a="ringhere" ${this._ringHere() ? "checked" : ""}><i></i></span></label>` : "")) + `<button class="gb" style="margin-top:10px" data-a="mictest">${ic("mdi:microphone")}Mikrofon testen</button>`)
-      + sec("s-pbx", "mdi:server-network", "Anlage", `<div class="btns"><button class="gb" data-a="nav" data-v="/config/integrations/integration/sip_homepbx">Anschluss und Meldungen einrichten</button><button class="gb" data-a="nav" data-v="/config/app/7345af7c_sip_homepbx/logs">SIP-Protokoll</button></div>`);
+    return sec("s-ext", "mdi:phone-classic", t("Nebenstellen"), ext)
+      + sec("s-fwd", "mdi:phone-forward", t("Rufumleitung"), lst(s("forward", t("Rufumleitung"), t("Wenn niemand abnimmt")) + this._tel("forward_number", t("Zielnummer")) + this._secs("forward_after", t("Wartezeit"))))
+      + sec("s-ab", "mdi:voicemail", t("Anrufbeantworter"), lst(s("voicemail", t("Anrufbeantworter"), t("Nimmt nach der Wartezeit ab")) + this._secs("voicemail_after", t("Wartezeit")) + (gs ? `<label class="set s"><span class="t"><b>${t("Ansage")}</b></span><select class="f" data-a="select" data-id="${g}">${(gs.attributes.options || []).map((o) => `<option value="${esc(o)}" ${o === gs.state ? "selected" : ""}>${o === "own" ? t("Eigene Aufnahme") : t("Standardansage")}</option>`).join("")}</select></label>` : "") + this._keepRow() + this._editRow("voicemail_text", t("Text der Ansage"), t("Bearbeiten"), t("Text der Standardansage"))) + `<p class="note">${t("Eigene Ansage: am Telefon *99 wählen und nach dem Ton sprechen, mit *98 anhören.")}</p>`)
+      + sec("s-dial", "mdi:phone-dial", t("Fernwahl"), lst(s("dial", t("Fernwahl"), t("Von erlaubten Handynummern per PIN")) + this._editRow("dial_numbers", t("Erlaubte Nummern"), nums ? (nums === 1 ? t("1 Nummer") : t("{0} Nummern", nums)) : t("Keine")) + this._editRow("dial_pin", t("PIN"), t("Ändern"), t("PIN ändern"))))
+      + sec("s-cost", "mdi:shield-lock-outline", t("Anrufe und Kosten"), lst(s("hide_number", t("Rufnummer unterdrücken"), t("Ausgehende Anrufe ohne Absendernummer")) + s("allow_international", t("Ausland erlauben")) + s("allow_premium", t("Teure Nummern erlauben"), "0900, 0137, 0190, 118") + s("allow_emergency", t("Notruf 110/112 erlauben")) + this._sosWarn(false)))
+      + sec("s-bl", "mdi:phone-cancel", t("Sperrliste"), (lst(bl.map((b) => `<div class="set s"><div class="t"><b>${esc(b.name || b.nummer)}</b><small>${b.name ? esc(b.nummer) : t("gesperrt")}</small></div><button class="gb" data-a="unblock" data-v="${esc(b.nummer)}">${t("Freigeben")}</button></div>`).join("")) || `<div class="empty">${t("Keine gesperrten Nummern.")}</div>`) + `<button class="gb" style="margin-top:10px" data-a="block">${ic("mdi:plus")}${t("Nummer sperren")}</button>`)
+      + sec("s-ans", "mdi:cellphone", t("Anrufe annehmen"), lst(s("push", t("Anrufe per Benachrichtigung"), t("Antippen öffnet den Hörer im Browser")) + (this._secure() ? `<label class="set s"><span class="t"><b>${t("Auf diesem Gerät klingeln")}</b><small>${t("Im Browser, solange diese Seite offen ist")}</small></span><span class="sw"><input type="checkbox" role="switch" data-a="ringhere" ${this._ringHere() ? "checked" : ""}><i></i></span></label>` : "")) + `<button class="gb" style="margin-top:10px" data-a="mictest">${ic("mdi:microphone")}${t("Mikrofon testen")}</button>`)
+      + sec("s-pbx", "mdi:server-network", t("Anlage"), !adm ? "" : `<div class="btns"><button class="gb" data-a="nav" data-v="/config/integrations/integration/sip_homepbx">${t("Anschluss und Meldungen einrichten")}</button><button class="gb" data-a="nav" data-v="/config/app/7345af7c_sip_homepbx/logs">${t("SIP-Protokoll")}</button></div>`);
   }
   _editText(key, title) {
     const id = this._one(key), st = this._st(id); if (!st) return;
     const pin = key === "dial_pin";
-    const extra = { dial_pin: "<p>Die neue PIN ersetzt die alte sofort.</p>", dial_numbers: "<p>Mehrere Nummern mit Komma trennen.</p>" }[key] || "";
-    this._dialog(title, [{ label: pin ? "Neue PIN" : "Text", type: pin ? "password" : "area", value: pin ? "" : this._val(key), max: st.attributes.max, req: pin }], "Speichern", async ([v]) => this._svc("set_value", { entity_id: id, value: v }, "text"), { extra, busy: "Wird gespeichert …" });
+    const extra = { dial_pin: `<p>${t("Die neue PIN ersetzt die alte sofort.")}</p>`, dial_numbers: `<p>${t("Mehrere Nummern mit Komma trennen.")}</p>` }[key] || "";
+    this._dialog(title, [{ label: pin ? t("Neue PIN") : t("Text"), type: pin ? "password" : "area", value: pin ? "" : this._val(key), max: st.attributes.max, req: pin }], t("Speichern"), async ([v]) => this._svc("set_value", { entity_id: id, value: v }, "text"), { extra, busy: t("Wird gespeichert …") });
   }
 
   /* ---------- Aktionen ---------- */
@@ -605,7 +627,7 @@ dialog{color:inherit;border:0;padding:0;margin:0;position:fixed;inset:0;width:10
     this.dispatchEvent(new CustomEvent("hass-notification", { detail: { message: msg }, bubbles: true, composed: true }));
   }
   _extOptions(sel, ph) {
-    return (ph ? `<option value="">Bitte wählen</option>` : "") + this._extensions().map((e) => `<option value="${esc(e.num)}" ${e.num === sel ? "selected" : ""}>${esc(e.num)} ${esc(e.label)}</option>`).join("");
+    return (ph ? `<option value="">${t("Bitte wählen")}</option>` : "") + this._extensions().map((e) => `<option value="${esc(e.num)}" ${e.num === sel ? "selected" : ""}>${esc(e.num)} ${esc(e.label)}</option>`).join("");
   }
 
   /* Bottom-Sheet. bind(dlg, close) hängt Knöpfe ein. */
@@ -626,21 +648,21 @@ dialog{color:inherit;border:0;padding:0;margin:0;position:fixed;inset:0;width:10
     return new Promise((resolve) => {
       let done = false;
       const fin = (v) => { if (!done) { done = true; resolve(v); } };
-      this._sheet(`<h3>${esc(title)}</h3><p>${esc(text)}</p><div class="btns"><button id="cok" class="${danger ? "solid-danger" : "pri"}">${esc(okText)}</button><button class="ghost" id="cno">Abbrechen</button></div>`, (dlg, close) => {
+      this._sheet(`<h3>${esc(title)}</h3><p>${esc(text)}</p><div class="btns"><button id="cok" class="${danger ? "solid-danger" : "pri"}">${esc(okText)}</button><button class="ghost" id="cno">${t("Abbrechen")}</button></div>`, (dlg, close) => {
         dlg.querySelector("#cok").onclick = () => { fin(true); close(); };
         dlg.querySelector("#cno").onclick = () => { fin(false); close(); };
       }, () => fin(false));
     });
   }
 
-  _dialog(title, fields, okText, onOk, { extra = "", busy = "Bitte warten …", contacts = false } = {}) {
+  _dialog(title, fields, okText, onOk, { extra = "", busy = t("Bitte warten …"), contacts = false } = {}) {
     const f = fields.map((x, i) => `<div><label>${esc(x.label)}</label>${
       x.type === "ext" ? `<select class="w" id="f${i}">${this._extOptions(x.value, x.ph)}</select>`
       : x.type === "area" ? `<textarea class="w" id="f${i}" rows="4" ${x.max ? `maxlength="${x.max}"` : ""}>${esc(x.value || "")}</textarea>`
       : `<input class="w" id="f${i}" type="${x.type || "text"}" ${x.type === "tel" ? 'inputmode="tel"' : ""} value="${esc(x.value || "")}">`}</div>`).join("");
     const book = contacts ? this._attr("phonebook", "eintraege") : [];
-    const pick = book.length ? `<div><label>Aus dem Telefonbuch</label><div class="pick">${book.map((k, i) => `<button class="ghost" data-pick="${i}">${esc(k.name)}</button>`).join("")}</div></div>` : "";
-    this._sheet(`<h3>${esc(title)}</h3>${extra}${f}${pick}<div class="err" id="derr"></div><div class="btns"><button class="pri" id="dok">${esc(okText)}</button><button class="ghost" id="dno">Abbrechen</button></div>`, (dlg, close) => {
+    const pick = book.length ? `<div><label>${t("Aus dem Telefonbuch")}</label><div class="pick">${book.map((k, i) => `<button class="ghost" data-pick="${i}">${esc(k.name)}</button>`).join("")}</div></div>` : "";
+    this._sheet(`<h3>${esc(title)}</h3>${extra}${f}${pick}<div class="err" id="derr"></div><div class="btns"><button class="pri" id="dok">${esc(okText)}</button><button class="ghost" id="dno">${t("Abbrechen")}</button></div>`, (dlg, close) => {
       dlg.querySelector("#dno").onclick = close;
       dlg.querySelectorAll("[data-pick]").forEach((b) => b.onclick = () => {
         const k = book[Number(b.dataset.pick)];
@@ -652,7 +674,7 @@ dialog{color:inherit;border:0;padding:0;margin:0;position:fixed;inset:0;width:10
         if (ok.disabled) return;
         const vals = fields.map((_, i) => dlg.querySelector("#f" + i).value.trim());
         const miss = fields.findIndex((x, i) => x.req && !vals[i]);
-        if (miss >= 0) { dlg.querySelector("#derr").textContent = "Bitte " + fields[miss].label + " ausfüllen."; return; }
+        if (miss >= 0) { dlg.querySelector("#derr").textContent = t("Bitte {0} ausfüllen.", fields[miss].label); return; }
         ok.disabled = true; const old = ok.textContent; ok.textContent = busy;
         const good = await onOk(vals);
         if (good) close(); else { ok.disabled = false; ok.textContent = old; }
@@ -677,7 +699,7 @@ dialog{color:inherit;border:0;padding:0;margin:0;position:fixed;inset:0;width:10
       case "m-set": this._go("set"); break;
       case "m-ext": this._go("set", "#s-ext"); break;
       case "m-bl": this._go("set", "#s-bl"); break;
-      case "m-announce": this._dialog("Ansage sprechen", [{ label: "Text", type: "area", req: 1 }, { label: "Nebenstellen (leer = alle erreichbaren)" }], "Sprechen", ([t, x]) => this._svc("announce", { message: t, extension: x }), { busy: "Wird gesprochen …" }); break;
+      case "m-announce": this._dialog(t("Ansage sprechen"), [{ label: t("Text"), type: "area", req: 1 }, { label: t("Nebenstellen (leer = alle erreichbaren)") }], t("Sprechen"), ([m, x]) => this._svc("announce", { message: m, extension: x }), { busy: t("Wird gesprochen …") }); break;
       case "m-clearlog": this._clearLog(); break;
       case "filter": this._filter = v; this._lim = PAGE; this._row = ""; redraw(); { const on = this.shadowRoot.querySelector(".chip.on"); if (on) on.scrollIntoView({ block: "nearest", inline: "nearest" }); } break;
       case "more": this._lim += PAGE; redraw(); break;
@@ -686,9 +708,9 @@ dialog{color:inherit;border:0;padding:0;margin:0;position:fixed;inset:0;width:10
       case "call": this._startCall(v); break;
       case "r-call": if (r) this._startCall(r.nummer); break;
       case "r-save": if (r) { const old = this._book().find((x) => plain(x.nummer) === plain(r.nummer)); this._editContact(old ? old.name : r.name || "", old ? old.nummer : r.nummer, old ? old.nummer : ""); } break;
-      case "r-block": if (r && (await this._confirm("Nummer sperren?", `Anrufe von ${r.name ? r.name + " (" + r.nummer + ")" : r.nummer} kommen dann nicht mehr durch.`, "Sperren", false))) await this._svc("block_add", { number: r.nummer }); break;
+      case "r-block": if (r && (await this._confirm(t("Nummer sperren?"), t("Anrufe von {0} kommen dann nicht mehr durch.", r.name ? r.name + " (" + r.nummer + ")" : r.nummer), t("Sperren"), false))) await this._svc("block_add", { number: r.nummer }); break;
       case "r-free": if (r) await this._svc("block_remove", { number: r.nummer }); break;
-      case "r-del": if (r && (await this._confirm("Aus der Liste löschen?", r.all.length > 1 ? `${r.all.length} Anrufe werden aus der Anrufliste gelöscht.` : "Der Anruf wird aus der Anrufliste gelöscht.", "Löschen"))) await this._svc("call_log_delete", { time: r.all.map((x) => x.zeit).join(",") }); break;
+      case "r-del": if (r && (await this._confirm(t("Aus der Liste löschen?"), r.all.length > 1 ? t("{0} Anrufe werden aus der Anrufliste gelöscht.", r.all.length) : t("Der Anruf wird aus der Anrufliste gelöscht."), t("Löschen")))) await this._svc("call_log_delete", { time: r.all.map((x) => x.zeit).join(",") }); break;
       case "back1": {
         if (this._lpDone) { this._lpDone = false; break; }
         const n = this.shadowRoot.querySelector("#pnum"), foc = this.shadowRoot.activeElement === n, b = foc ? n.selectionEnd : this._num.length, s = foc ? n.selectionStart : b, from = s < b ? s : Math.max(0, s - 1);
@@ -701,28 +723,28 @@ dialog{color:inherit;border:0;padding:0;margin:0;position:fixed;inset:0;width:10
       case "hangup": await this._svc("hangup", { extension: v }); break;
       case "addcontact": this._editContact(); break;
       case "k-edit": if (r) this._editContact(r.name, r.nummer, r.nummer); break;
-      case "k-del": if (r && (await this._confirm("Kontakt löschen?", `${r.name} (${r.nummer}) wird aus dem Telefonbuch entfernt.`, "Löschen"))) await this._svc("phonebook_remove", { name_or_number: r.nummer }); break;
+      case "k-del": if (r && (await this._confirm(t("Kontakt löschen?"), t("{0} wird aus dem Telefonbuch entfernt.", `${r.name} (${r.nummer})`), t("Löschen")))) await this._svc("phonebook_remove", { name_or_number: r.nummer }); break;
       case "edit": this._editText(v, el.dataset.n); break;
-      case "addext": this._dialog("Nebenstelle anlegen", [{ label: "Nummer (2 bis 6 Ziffern)", type: "tel", req: 1 }, { label: "Bezeichnung (z. B. DECT)" }, { label: "Passwort (mindestens 8 Zeichen)", type: "password", req: 1 }], "Anlegen", ([n, l, p]) => this._svc("add_extension", { number: n, label: l, password: p, show_qr: true }), { busy: "Wird angelegt …", extra: `<p>Die App startet danach neu (ca. 30 Sekunden). Der QR-Code erscheint danach hier.</p>` }); break;
-      case "delext": this._dialog("Nebenstelle löschen", [{ label: "Nebenstelle", type: "ext", ph: true, req: 1 }], "Löschen", async ([x]) => {
-          if (!(await this._confirm(`Nebenstelle ${this._extTitle(x)} löschen?`, "Das Telefon kann sich danach nicht mehr anmelden. Sie wird endgültig gelöscht, die App startet neu.", "Endgültig löschen"))) return false;
+      case "addext": this._dialog(t("Nebenstelle anlegen"), [{ label: t("Nummer (2 bis 6 Ziffern)"), type: "tel", req: 1 }, { label: t("Bezeichnung (z. B. DECT)") }, { label: t("Passwort (mindestens 8 Zeichen)"), type: "password", req: 1 }], t("Anlegen"), ([n, l, p]) => this._svc("add_extension", { number: n, label: l, password: p, show_qr: true }), { busy: t("Wird angelegt …"), extra: `<p>${t("Die App startet danach neu (ca. 30 Sekunden). Der QR-Code erscheint danach hier.")}</p>` }); break;
+      case "delext": this._dialog(t("Nebenstelle löschen"), [{ label: t("Nebenstelle"), type: "ext", ph: true, req: 1 }], t("Löschen"), async ([x]) => {
+          if (!(await this._confirm(t("Nebenstelle {0} löschen?", this._extTitle(x)), t("Das Telefon kann sich danach nicht mehr anmelden. Sie wird endgültig gelöscht, die App startet neu."), t("Endgültig löschen")))) return false;
           return this._svc("remove_extension", { extension: x, confirm: true });
-        }, { busy: "Wird gelöscht …" }); break;
+        }, { busy: t("Wird gelöscht …") }); break;
       case "qr": if (await this._svc("create_qr", { extension: v, validity: "10m" })) setTimeout(() => { const q = this.shadowRoot.querySelector("#qrbox"); if (q) q.scrollIntoView({ block: "center" }); }, 700); break;
       case "clearqr": await this._svc("clear_qr", {}); break;
       case "mictest": this._micTest(); break;
-      case "block": this._dialog("Nummer sperren", [{ label: "Rufnummer", type: "tel", req: 1 }], "Sperren", ([n]) => this._svc("block_add", { number: n }), { busy: "Wird gesperrt …" }); break;
+      case "block": this._dialog(t("Nummer sperren"), [{ label: t("Rufnummer"), type: "tel", req: 1 }], t("Sperren"), ([n]) => this._svc("block_add", { number: n }), { busy: t("Wird gesperrt …") }); break;
       case "unblock": await this._svc("block_remove", { number: v }); break;
       case "play": await this._play(v); break;
-      case "delmsg": if (await this._confirm("Nachricht löschen?", "Die Aufnahme wird endgültig gelöscht.", "Löschen")) { if (this._aud && this._aud.dataset.id === v) this._stopAudio(); await this._svc("voicemail_delete", { message: v }); } break;
-      case "delall": if (await this._confirm("Alle Nachrichten löschen?", "Alle Aufnahmen werden endgültig gelöscht.", "Alle löschen")) { this._stopAudio(); await this._svc("voicemail_delete", { message: "all", confirm: true }); } break;
+      case "delmsg": if (await this._confirm(t("Nachricht löschen?"), t("Die Aufnahme wird endgültig gelöscht."), t("Löschen"))) { if (this._aud && this._aud.dataset.id === v) this._stopAudio(); await this._svc("voicemail_delete", { message: v }); } break;
+      case "delall": if (await this._confirm(t("Alle Nachrichten löschen?"), t("Alle Aufnahmen werden endgültig gelöscht."), t("Alle löschen"))) { this._stopAudio(); await this._svc("voicemail_delete", { message: "all", confirm: true }); } break;
     }
   }
   _input(e) {
-    const t = e.target;
-    if (t.id === "q") { this._q = t.value; this._row = ""; this.shadowRoot.querySelector("#sx").hidden = !t.value; this._render(); }
-    else if (t.id === "pnum") { this._num = t.value.replace(/[^\d+*#\s/()-]/g, ""); this._numChanged(t.selectionStart); }
-    else if (t.dataset.a === "seek") { t.style.setProperty("--p", t.value / 10 + "%"); }
+    const el = e.target;
+    if (el.id === "q") { this._q = el.value; this._row = ""; this.shadowRoot.querySelector("#sx").hidden = !el.value; this._render(); }
+    else if (el.id === "pnum") { this._num = el.value.replace(/[^\d+*#\s/()-]/g, ""); this._numChanged(el.selectionStart); }
+    else if (el.dataset.a === "seek") { el.style.setProperty("--p", el.value / 10 + "%"); }
   }
 
   /* ---------- Anrufen ---------- */
@@ -762,9 +784,16 @@ dialog{color:inherit;border:0;padding:0;margin:0;position:fixed;inset:0;width:10
     const c = this._extCall; if (!c || c.over) return;
     const e = this._extensions().find((x) => x.num === c.ext), live = e && e.call;
     if (live) { c.seen = true; c.phase = live.phase; c.dir = live.richtung; c.seit = live.seit; c.name = live.name; if (live.nummer) c.number = live.nummer; }
-    else if (c.seen) { c.over = "Gespräch beendet"; }
-    else if (Date.now() - c.at > 12000) { c.over = "Keine Rückmeldung der Anlage"; }
+    else if (c.seen) { c.over = this._extReason(c); }
+    else if (Date.now() - c.at > 12000) { c.over = t("Keine Rückmeldung der Anlage"); }
     if (c.over) setTimeout(() => { if (this._extCall === c) { this._extCall = null; if (!(this._phone && this._phone.call) && !this._pre) this._closePhone(); } }, 2200);
+  }
+
+  /* Kam das Gespräch nicht zustande, steht der Grund im jüngsten Eintrag der Anrufliste */
+  _extReason(c) {
+    const e = c.phase === "verbunden" ? null : this._attr("call_log", "anrufe").find((x) => String(x.nebenstelle) === c.ext && new Date(x.zeit).getTime() > c.at - 5000);
+    const w = e && !e.dauer && e.grund !== "aufgelegt" && t(REASON[e.grund] || "");
+    return w ? w[0].toUpperCase() + w.slice(1) : t("Gespräch beendet");
   }
 
   async _phoneInit() {
@@ -817,7 +846,7 @@ dialog{color:inherit;border:0;padding:0;margin:0;position:fixed;inset:0;width:10
     clearInterval(this._phTick); d.classList.remove("on"); if (d.open) d.close(); d.innerHTML = ""; this._phView = ""; this._phKeys = false;
   }
   _whoIs(call) {
-    return this._nameFor(call.number) || (call.name && call.name !== call.number && !/^anonym/i.test(call.name) ? call.name : "") || call.number || "Unbekannt";
+    return this._nameFor(call.number) || (call.name && call.name !== call.number && !/^anonym/i.test(call.name) ? call.name : "") || call.number || t("Unbekannt");
   }
   _drawPhone() {
     const d = this.shadowRoot.querySelector("#ph"), p = this._phone;
@@ -828,7 +857,7 @@ dialog{color:inherit;border:0;padding:0;margin:0;position:fixed;inset:0;width:10
     if (view !== this._phView) {
       this._phView = view; d.classList.toggle("k", !!this._phKeys);
       const c = own || x, who = this._whoIs(c);
-      d.setAttribute("aria-label", "Gespräch mit " + who);
+      d.setAttribute("aria-label", t("Gespräch mit {0}", who));
       d.innerHTML = `${avatar(/\p{L}/u.test(who) && who !== "Unbekannt" ? who : "")}<h2>${esc(who)}</h2>${c.number && who !== c.number ? `<p>${esc(c.number)}</p>` : ""}<div id="pst" role="status"></div>${own ? this._ownHtml(own) : this._extHtml(x)}`;
       if (own) this._bindOwn(d, p); else this._bindExt(d, x);
     }
@@ -839,13 +868,13 @@ dialog{color:inherit;border:0;padding:0;margin:0;position:fixed;inset:0;width:10
   _endBtn(id, text, yes) { return `<button class="end ${yes ? "yes" : ""}" id="${id}"><span>${ic(yes ? "mdi:phone" : "mdi:phone-hangup")}</span>${text}</button>`; }
   /* Gespräch auf diesem Gerät */
   _ownLine(c) {
-    if (c.phase === "active") return clock((Date.now() - c.since) / 1000) + (c.muted ? " · stumm" : "");
-    return { calling: "Wird gewählt …", alerting: "Es klingelt …", ringing: "Eingehender Anruf", connecting: "Verbinde …", ended: c.text || "Gespräch beendet" }[c.phase] || "";
+    if (c.phase === "active") return clock((Date.now() - c.since) / 1000) + (c.muted ? " · " + t("stumm") : "");
+    return { calling: t("Wird gewählt …"), alerting: t("Es klingelt …"), ringing: t("Eingehender Anruf"), connecting: t("Verbinde …"), ended: t(c.text || t("Gespräch beendet")) }[c.phase] || "";
   }
   _ownHtml(c) {
     if (c.phase === "ended") return "";
-    if (c.phase === "ringing") return `<div class="sp"></div><div class="cbs" style="gap:72px;margin:0">${this._endBtn("pno", "Ablehnen")}${this._endBtn("pyes", "Annehmen", 1)}</div>`;
-    return `<p style="font-size:14px">Gespräch über dieses Gerät</p>${c.phase === "active" && this._phKeys ? this._keysHtml() : ""}<div class="sp"></div>${c.phase === "active" ? `<div class="cbs">${this._round("pmute", "mdi:microphone-off", "Stumm", c.muted)}${this._round("pkeys", "mdi:dialpad", "Tasten", this._phKeys)}</div>` : ""}${this._endBtn("pend", "Auflegen")}`;
+    if (c.phase === "ringing") return `<div class="sp"></div><div class="cbs" style="gap:72px;margin:0">${this._endBtn("pno", t("Ablehnen"))}${this._endBtn("pyes", t("Annehmen"), 1)}</div>`;
+    return `<p style="font-size:14px">${t("Gespräch über dieses Gerät")}</p>${c.phase === "active" && this._phKeys ? this._keysHtml() : ""}<div class="sp"></div>${c.phase === "active" ? `<div class="cbs">${this._round("pmute", "mdi:microphone-off", t("Stumm"), c.muted)}${this._round("pkeys", "mdi:dialpad", t("Tasten"), this._phKeys)}</div>` : ""}${this._endBtn("pend", t("Auflegen"))}`;
   }
   _bindOwn(d, p) {
     const on = (id, fn) => { const b = d.querySelector(id); if (b) b.onclick = fn; };
@@ -858,19 +887,19 @@ dialog{color:inherit;border:0;padding:0;margin:0;position:fixed;inset:0;width:10
   _extLine(x) {
     if (x.over) return x.over;
     if (x.phase === "verbunden") return this._since(x);
-    if (x.phase === "waehlt") return "Wird gewählt …";
-    if (x.phase === "klingelt") return x.dir === "eingehend" ? `Klingelt bei ${this._extTitle(x.ext)}` : `Nebenstelle ${x.ext} klingelt – bitte abnehmen`;
-    return "Wird vorbereitet …";
+    if (x.phase === "waehlt") return t("Wird gewählt …");
+    if (x.phase === "klingelt") return x.dir === "eingehend" ? t("Klingelt bei {0}", this._extTitle(x.ext)) : t("Nebenstelle {0} klingelt – bitte abnehmen", x.ext);
+    return t("Wird vorbereitet …");
   }
   _extHtml(x) {
     if (x.over) return "";
-    const t = `<b>${esc(this._extTitle(x.ext))}</b>`;
-    const text = x.phase === "verbunden" ? `Gesprochen wird am Telefon ${t}, nicht hier.` : x.phase === "waehlt" ? `Am Telefon ${t} wurde abgenommen. Die Gegenstelle ist noch nicht dran.` : x.dir === "eingehend" ? `Annehmen kannst du am Telefon ${t}.` : `Bitte das Telefon ${t} abnehmen. Danach wählt die Anlage die Nummer. Gesprochen wird dort, nicht hier.`;
-    return `<div class="hint s">${ic("mdi:phone-classic")}<span>${text}</span></div><div class="sp"></div>${this._endBtn("pend", "Auflegen")}<button class="ib s" id="pmin" aria-label="Ansicht schließen, das Gespräch läuft weiter">${ic("mdi:chevron-down")}</button>`;
+    const who = `<b>${esc(this._extTitle(x.ext))}</b>`;
+    const text = x.phase === "verbunden" ? t("Gesprochen wird am Telefon {0}, nicht hier.", who) : x.phase === "waehlt" ? t("Am Telefon {0} wurde abgenommen. Die Gegenstelle ist noch nicht dran.", who) : x.dir === "eingehend" ? t("Annehmen kannst du am Telefon {0}.", who) : t("Bitte das Telefon {0} abnehmen. Danach wählt die Anlage die Nummer. Gesprochen wird dort, nicht hier.", who);
+    return `<div class="hint s">${ic("mdi:phone-classic")}<span>${text}</span></div><div class="sp"></div>${this._endBtn("pend", t("Auflegen"))}<button class="ib s" id="pmin" aria-label="${t("Ansicht schließen, das Gespräch läuft weiter")}">${ic("mdi:chevron-down")}</button>`;
   }
   _bindExt(d, x) {
     const end = d.querySelector("#pend"), min = d.querySelector("#pmin");
-    if (end) end.onclick = async () => { if (end.disabled) return; end.disabled = true; if (!(await this._svc("hangup", { extension: x.ext }))) end.disabled = false; else if (!x.seen) x.over = "Aufgelegt", x.seen = true, setTimeout(() => { if (this._extCall === x) { this._extCall = null; this._closePhone(); } }, 1200); };
+    if (end) end.onclick = async () => { if (end.disabled) return; end.disabled = true; if (!(await this._svc("hangup", { extension: x.ext }))) end.disabled = false; else if (!x.seen) x.over = t("Aufgelegt"), x.seen = true, setTimeout(() => { if (this._extCall === x) { this._extCall = null; this._closePhone(); } }, 1200); };
     if (min) min.onclick = () => { this._extCall = null; this._closePhone(); };
   }
 
@@ -878,20 +907,20 @@ dialog{color:inherit;border:0;padding:0;margin:0;position:fixed;inset:0;width:10
   _micTest() {
     const secure = window.isSecureContext, api = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia), rtc = !!window.RTCPeerConnection;
     const ext = this._hass.config && this._hass.config.external_url;
-    const line = (ok, t) => `<div style="display:flex;gap:12px;align-items:center;padding:6px 2px"><span class="dot ${ok ? "ok" : "bad"}"></span><div class="t">${t}</div></div>`;
+    const line = (ok, x) => `<div style="display:flex;gap:12px;align-items:center;padding:6px 2px"><span class="dot ${ok ? "ok" : "bad"}"></span><div class="t">${x}</div></div>`;
     const alt = !api && !secure && ext && ext.startsWith("https://") ? ext.replace(/\/$/, "") : "";
     let stream = null, ctx = null, timer = null, closed = false;
     const stop = () => {
       clearInterval(timer); timer = null;
-      if (stream) { stream.getTracks().forEach((t) => t.stop()); stream = null; }
+      if (stream) { stream.getTracks().forEach((x) => x.stop()); stream = null; }
       if (ctx) { ctx.close().catch(() => {}); ctx = null; }
     };
-    this._sheet(`<h3>Mikrofon testen</h3><p>Prüft, ob du auf diesem Gerät im Dashboard telefonieren könntest. Es wird nichts gespeichert oder gesendet.</p><div>
-${line(secure, `<b>Verbindung</b><br><small>${esc(location.origin)} · ${secure ? "sicher" : "nicht sicher"}</small>`)}
-${line(api, `<b>Mikrofon-Zugriff</b><br><small>${api ? "wird angeboten" : "wird hier nicht angeboten"}</small>`)}
-${line(rtc, `<b>Telefonie-Technik (WebRTC)</b><br><small>${rtc ? "vorhanden" : "fehlt"}</small>`)}</div>
-<div id="mres">${api ? "" : `<p>Das Mikrofon ist über diese Adresse gesperrt.${alt ? ` Über <b>${esc(alt)}</b> sollte es gehen. Dafür muss dieses Gerät die Adresse erreichen (zum Beispiel mit eingeschaltetem VPN).` : ""}</p>`}</div>
-<div class="btns">${api ? `<button class="pri" id="mgo">Test starten</button>` : alt ? `<button class="pri" id="mopen">Sichere Adresse im Browser öffnen</button>` : ""}<button class="ghost" id="mno">Schließen</button></div>`, (dlg, close) => {
+    this._sheet(`<h3>${t("Mikrofon testen")}</h3><p>${t("Prüft, ob du auf diesem Gerät im Dashboard telefonieren könntest. Es wird nichts gespeichert oder gesendet.")}</p><div>
+${line(secure, `<b>${t("Verbindung")}</b><br><small>${esc(location.origin)} · ${secure ? t("sicher") : t("nicht sicher")}</small>`)}
+${line(api, `<b>${t("Mikrofon-Zugriff")}</b><br><small>${api ? t("wird angeboten") : t("wird hier nicht angeboten")}</small>`)}
+${line(rtc, `<b>${t("Telefonie-Technik (WebRTC)")}</b><br><small>${rtc ? t("vorhanden") : t("fehlt")}</small>`)}</div>
+<div id="mres">${api ? "" : `<p>${t("Das Mikrofon ist über diese Adresse gesperrt.")}${alt ? " " + t("Über {0} sollte es gehen. Dafür muss dieses Gerät die Adresse erreichen (zum Beispiel mit eingeschaltetem VPN).", `<b>${esc(alt)}</b>`) : ""}</p>`}</div>
+<div class="btns">${api ? `<button class="pri" id="mgo">${t("Test starten")}</button>` : alt ? `<button class="pri" id="mopen">${t("Sichere Adresse im Browser öffnen")}</button>` : ""}<button class="ghost" id="mno">${t("Schließen")}</button></div>`, (dlg, close) => {
       dlg.querySelector("#mno").onclick = close;
       const open = dlg.querySelector("#mopen");
       if (open) open.onclick = () => window.open(alt + location.pathname, "_blank", "noopener");
@@ -899,18 +928,18 @@ ${line(rtc, `<b>Telefonie-Technik (WebRTC)</b><br><small>${rtc ? "vorhanden" : "
       if (!go) return;
       go.onclick = async () => {
         if (go.disabled) return;
-        go.disabled = true; go.textContent = "Warte auf Erlaubnis …"; res.innerHTML = "";
+        go.disabled = true; go.textContent = t("Warte auf Erlaubnis …"); res.innerHTML = "";
         try {
           const got = await navigator.mediaDevices.getUserMedia({ audio: true });
-          if (closed) { got.getTracks().forEach((t) => t.stop()); return; }
+          if (closed) { got.getTracks().forEach((x) => x.stop()); return; }
           stream = got;
           ctx = new (window.AudioContext || window.webkitAudioContext)();
           if (ctx.state === "suspended") await ctx.resume();
           const an = ctx.createAnalyser(); an.fftSize = 1024;
           ctx.createMediaStreamSource(stream).connect(an);
           const buf = new Uint8Array(an.fftSize), end = Date.now() + 6000; let peak = 0;
-          go.textContent = "Bitte sprechen …";
-          res.innerHTML = `<p>Sprich jetzt ein paar Worte.</p><div style="height:14px;border-radius:7px;overflow:hidden;box-shadow:inset 0 0 0 1px var(--ln,rgba(128,128,128,.4))"><div id="mbar" style="height:100%;width:0;background:var(--ok);transition:width .1s"></div></div>`;
+          go.textContent = t("Bitte sprechen …");
+          res.innerHTML = `<p>${t("Sprich jetzt ein paar Worte.")}</p><div style="height:14px;border-radius:7px;overflow:hidden;box-shadow:inset 0 0 0 1px var(--ln,rgba(128,128,128,.4))"><div id="mbar" style="height:100%;width:0;background:var(--ok);transition:width .1s"></div></div>`;
           timer = setInterval(() => {
             an.getByteTimeDomainData(buf);
             const lvl = Math.max(...buf.map((v) => Math.abs(v - 128))) / 128;
@@ -918,14 +947,14 @@ ${line(rtc, `<b>Telefonie-Technik (WebRTC)</b><br><small>${rtc ? "vorhanden" : "
             const bar = dlg.querySelector("#mbar"); if (bar) bar.style.width = Math.min(100, lvl * 200) + "%";
             if (Date.now() < end) return;
             stop();
-            res.innerHTML = `<p><b>${peak > 0.03 ? "Mikrofon funktioniert." : "Mikrofon ist frei, aber es kam kein Ton an."}</b> Lautstärke: ${Math.round(peak * 100)} %</p>`;
-            go.disabled = false; go.textContent = "Noch einmal testen";
+            res.innerHTML = `<p><b>${peak > 0.03 ? t("Mikrofon funktioniert.") : t("Mikrofon ist frei, aber es kam kein Ton an.")}</b> ${t("Lautstärke: {0} %", Math.round(peak * 100))}</p>`;
+            go.disabled = false; go.textContent = t("Noch einmal testen");
           }, 100);
         } catch (err) {
           stop();
-          const why = { NotAllowedError: "Der Zugriff wurde abgelehnt. Erlaube das Mikrofon in den Einstellungen des Handys für diese App oder diesen Browser.", NotFoundError: "Kein Mikrofon gefunden.", NotReadableError: "Das Mikrofon wird gerade von einer anderen App benutzt." }[err && err.name] || "Unbekannter Fehler.";
-          res.innerHTML = `<p><b>Kein Zugriff auf das Mikrofon.</b> ${why}<br><small>${esc((err && err.name) || "Fehler")}: ${esc((err && err.message) || "")}</small></p>`;
-          go.disabled = false; go.textContent = "Noch einmal testen";
+          const why = { NotAllowedError: t("Der Zugriff wurde abgelehnt. Erlaube das Mikrofon in den Einstellungen des Handys für diese App oder diesen Browser."), NotFoundError: t("Kein Mikrofon gefunden."), NotReadableError: t("Das Mikrofon wird gerade von einer anderen App benutzt.") }[err && err.name] || t("Unbekannter Fehler.");
+          res.innerHTML = `<p><b>${t("Kein Zugriff auf das Mikrofon.")}</b> ${why}<br><small>${esc((err && err.name) || "Fehler")}: ${esc((err && err.message) || "")}</small></p>`;
+          go.disabled = false; go.textContent = t("Noch einmal testen");
         }
       };
     }, () => { closed = true; stop(); });
@@ -935,14 +964,14 @@ ${line(rtc, `<b>Telefonie-Technik (WebRTC)</b><br><small>${rtc ? "vorhanden" : "
   _clearLog() {
     const all = this._attr("call_log", "anrufe");
     const kinds = [["missed", "Verpasste", "verpasst"], ["incoming", "Angenommene", "eingehend"], ["outgoing", "Ausgehende", "ausgehend"], ["internal", "Interne", "intern"], ["all", "Alle", null]]
-      .map(([k, l, r]) => ({ k, l, n: r ? all.filter((c) => c.richtung === r).length : all.length }))
+      .map(([k, l, r]) => ({ k, l: t(l), n: r ? all.filter((c) => c.richtung === r).length : all.length }))
       .filter((x) => x.n);
-    this._sheet(`<h3>Anrufe löschen</h3><p>Welche Anrufe sollen aus der Liste verschwinden?</p>${kinds.map((x) => `<button class="ghost danger" data-k="${x.k}">${x.l} · ${x.n}</button>`).join("")}<button class="ghost" id="c0">Abbrechen</button>`, (dlg, close) => {
+    this._sheet(`<h3>${t("Anrufe löschen")}</h3><p>${t("Welche Anrufe sollen aus der Liste verschwinden?")}</p>${kinds.map((x) => `<button class="ghost danger" data-k="${x.k}">${x.l} · ${x.n}</button>`).join("")}<button class="ghost" id="c0">${t("Abbrechen")}</button>`, (dlg, close) => {
       dlg.querySelector("#c0").onclick = close;
       dlg.querySelectorAll("[data-k]").forEach((b) => b.onclick = async () => {
         const x = kinds.find((y) => y.k === b.dataset.k);
         close();
-        if (await this._confirm(`${x.l} Anrufe löschen?`, `${x.n} ${x.n === 1 ? "Eintrag wird" : "Einträge werden"} endgültig aus der Anrufliste gelöscht.`, "Löschen")) await this._svc("call_log_delete", { type: x.k, confirm: true });
+        if (await this._confirm(t("Anrufe löschen?"), t("Es werden endgültig gelöscht: {0}.", `${x.l} · ${x.n}`), t("Löschen"))) await this._svc("call_log_delete", { type: x.k, confirm: true });
       });
     });
   }
@@ -964,7 +993,7 @@ ${line(rtc, `<b>Telefonie-Technik (WebRTC)</b><br><small>${rtc ? "vorhanden" : "
       await a.play();
     } catch (err) {
       if (this._aud !== a || (err && err.name === "AbortError")) return;
-      this._aud = null; this._render(); this._toast("Abspielen nicht möglich: " + ((err && err.message) || err));
+      this._aud = null; this._render(); this._toast(t("Abspielen nicht möglich:") + " " + ((err && err.message) || err));
     }
   }
 
@@ -976,6 +1005,11 @@ ${line(rtc, `<b>Telefonie-Technik (WebRTC)</b><br><small>${rtc ? "vorhanden" : "
     if (a === "seek") { const x = this._aud, len = x && (isFinite(x.duration) ? x.duration : Number(el.closest("[data-len]").dataset.len)); if (x && len) x.currentTime = (el.value / 1000) * len; this._drag = false; return; }
     // Fehlgeschlagen: Meldung zeigen und den wirklichen Stand wieder anzeigen
     const fail = (err) => { this._toast((err && err.message) || String(err)); if (el.blur) el.blur(); this._pending = false; this._render(); };
+    if (a === "keep") {
+      const n = Math.max(0, Math.min(Number(el.max), Math.round(Number(el.value) || 0)));
+      if (n && !(await this._confirm(t("Nachrichten automatisch löschen?"), t("Nachrichten, die älter als {0} Tage sind, werden ab jetzt endgültig gelöscht.", n), t("Einschalten")))) { this._pending = false; this._render(); return; }
+      await this._hass.callService("number", "set_value", { entity_id: id, value: n }).catch(fail); return;
+    }
     if (a === "toggle") await this._hass.callService("homeassistant", el.checked ? "turn_on" : "turn_off", { entity_id: id }).catch(fail);
     else if (a === "set") await this._hass.callService("text", "set_value", { entity_id: id, value: el.value }).catch(fail);
     else if (a === "setnum") await this._hass.callService("number", "set_value", { entity_id: id, value: Number(el.value) }).catch(fail);

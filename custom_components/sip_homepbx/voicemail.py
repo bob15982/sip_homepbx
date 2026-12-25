@@ -31,6 +31,7 @@ GREETING_OWN = f"{BASE_DIR}/greeting_own"
 AB_DEFAULT_SECONDS = 30
 AB_MIN_SECONDS = 5
 AB_MAX_SECONDS = 120
+KEEP_MAX_DAYS = 365  # 0 = nie automatisch löschen
 GREETING_MODES = ["standard", "own"]
 DEFAULT_TEXT = (
     "Sie sind mit dem Anrufbeantworter verbunden. "
@@ -56,6 +57,7 @@ class AnsweringMachine:
         self._on_change = on_change
         self.enabled = False
         self.after = AB_DEFAULT_SECONDS
+        self.keep_days = 0
         self.greeting = "standard"
         self.text = DEFAULT_TEXT
         self.messages: list[dict[str, Any]] = []
@@ -69,6 +71,10 @@ class AnsweringMachine:
         except (TypeError, ValueError):
             after = AB_DEFAULT_SECONDS
         self.after = min(max(after, AB_MIN_SECONDS), AB_MAX_SECONDS)
+        try:
+            self.keep_days = min(max(int(data.get("keep_days", 0)), 0), KEEP_MAX_DAYS)
+        except (TypeError, ValueError):
+            self.keep_days = 0
         self.greeting = data.get("greeting") if data.get("greeting") in GREETING_MODES else "standard"
         self.text = str(data.get("text") or DEFAULT_TEXT)[:MAX_TEXT]
 
@@ -77,6 +83,7 @@ class AnsweringMachine:
             {
                 "enabled": self.enabled,
                 "after": self.after,
+                "keep_days": self.keep_days,
                 "greeting": self.greeting,
                 "text": self.text,
             }
@@ -109,6 +116,9 @@ class AnsweringMachine:
                 continue
             if 0 <= time.time() - info.st_mtime < RECORDING_SECONDS:
                 continue  # wird gerade noch aufgenommen
+            if self.keep_days and time.time() - int(match.group(1)) > self.keep_days * 86400:
+                _remove(os.path.join(MESSAGES_DIR, name))
+                continue
             size = info.st_size
             number = "" if match.group(2) == "unbekannt" else match.group(2)
             result.append(

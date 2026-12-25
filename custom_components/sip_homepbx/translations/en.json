@@ -122,6 +122,9 @@
       },
       "voicemail_after": {
         "name": "Answering machine delay"
+      },
+      "voicemail_keep": {
+        "name": "Delete messages after"
       }
     },
     "button": {
@@ -156,7 +159,8 @@
           "ext_data": "Set up or change an extension",
           "persons": "Create extensions for people",
           "ext_remove": "Remove an extension",
-          "debug": "SIP log (troubleshooting)"
+          "debug": "SIP log (troubleshooting)",
+          "renew_key": "Renew internal password"
         }
       },
       "notify": {
@@ -238,6 +242,10 @@
         "data": {
           "persons": "People"
         }
+      },
+      "renew_key": {
+        "title": "Renew internal password",
+        "description": "The integration and the app use their own password to talk to each other. This creates a new one and stores it on both sides. You do not need to remember anything. The app restarts afterwards and ends active calls. Extension passwords stay the same."
       }
     },
     "error": {
@@ -259,7 +267,9 @@
       "app_unreachable": "The app is not reachable right now.",
       "save_failed": "The app could not be configured. Please enter it in the app configuration.",
       "no_extensions": "No extension is set up.",
-      "no_persons": "Everyone already has an extension, or there are no people in Home Assistant."
+      "no_persons": "Everyone already has an extension, or there are no people in Home Assistant.",
+      "key_renewed": "The internal password has been renewed. The app is restarting, phones will register again within a few minutes.",
+      "not_app": "This only works with the bundled app SIP HomePBX (Asterisk)."
     }
   },
   "exceptions": {

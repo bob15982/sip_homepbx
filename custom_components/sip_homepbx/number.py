@@ -10,7 +10,7 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from . import PbxConfigEntry
 from .const import FORWARD_MAX_SECONDS, FORWARD_MIN_SECONDS
 from .forward import ForwardEntity
-from .voicemail import AB_MAX_SECONDS, AB_MIN_SECONDS, VoicemailEntity
+from .voicemail import AB_MAX_SECONDS, AB_MIN_SECONDS, KEEP_MAX_DAYS, VoicemailEntity
 
 
 async def async_setup_entry(
@@ -22,6 +22,7 @@ async def async_setup_entry(
         [
             ForwardAfter(entry.runtime_data, entry.entry_id),
             VoicemailAfter(entry.runtime_data, entry.entry_id),
+            VoicemailKeep(entry.runtime_data, entry.entry_id),
         ]
     )
 
@@ -69,4 +70,27 @@ class VoicemailAfter(VoicemailEntity, NumberEntity):
 
     async def async_set_native_value(self, value: float) -> None:
         self.coordinator.voicemail.after = int(value)
+        await self._changed()
+
+
+class VoicemailKeep(VoicemailEntity, NumberEntity):
+    """Tage, nach denen Nachrichten von selbst gelöscht werden (0 = nie)."""
+
+    _attr_translation_key = "voicemail_keep"
+    _attr_icon = "mdi:delete-clock-outline"
+    _attr_mode = NumberMode.BOX
+    _attr_native_min_value = 0
+    _attr_native_max_value = KEEP_MAX_DAYS
+    _attr_native_step = 1
+    _attr_native_unit_of_measurement = UnitOfTime.DAYS
+
+    def __init__(self, coordinator, entry_id: str) -> None:
+        super().__init__(coordinator, entry_id, "keep")
+
+    @property
+    def native_value(self) -> float:
+        return self.coordinator.voicemail.keep_days
+
+    async def async_set_native_value(self, value: float) -> None:
+        self.coordinator.voicemail.keep_days = int(value)
         await self._changed()

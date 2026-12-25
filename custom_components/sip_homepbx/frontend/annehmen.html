@@ -16,13 +16,16 @@ button{font:inherit;font-weight:650;font-size:1.1rem;border:0;border-radius:20px
 </style></head>
 <body><div><div id="who">Anruf</div><div id="num"></div><div id="st" role="status">Verbinde …</div></div><div id="act"></div>
 <script type="module">
+/* Texte: Deutsch steht im Code, sonst Englisch */
+let EN = null; const t = (x) => (EN && EN[x]) || x;
+if (!/^de\b/i.test(navigator.language || "de")) { try { EN = (await import(`/sip_homepbx/sip-homepbx-en.js?v=${new URLSearchParams(location.search).get("v") || ""}`)).EN; document.documentElement.lang = "en"; document.getElementById("who").textContent = document.title = t("Anruf"); } catch {} }
 const V = new URLSearchParams(location.search).get("v") || "", hash = new URLSearchParams(location.hash.slice(1));
 const token = hash.get("t") || ""; let auto = hash.get("auto") === "1", keys = false, over = false, view = "", waiting = 0, wanted = false, p = null;
 history.replaceState(null, "", location.pathname + location.search);
-const $ = (x) => document.getElementById(x), say = (t) => { $("st").textContent = t; };
+const $ = (x) => document.getElementById(x), say = (x) => { $("st").textContent = t(x); };
 let last = ""; const step = (s) => { if (p && s !== last) { last = s; return p.step(s); } };
-const gone = (t) => { if (over) return; over = true; say(t); $("act").innerHTML = ""; if (p) p.stop(); };
-const btn = (id, text, cls = "") => `<button id="${id}" class="${cls}">${text}</button>`;
+const gone = (x) => { if (over) return; over = true; say(x); $("act").innerHTML = ""; if (p) p.stop(); };
+const btn = (id, text, cls = "") => `<button id="${id}" class="${cls}">${t(text)}</button>`;
 /* Kurz weg: Entweder ist der Anruf vorbei, oder die Anlage klingelt gleich noch einmal */
 async function check() {
   const r = await p.step("weg"); if (over || (p.call && p.call.phase !== "ended")) return;
@@ -38,11 +41,11 @@ function draw() {
     if (Date.now() - waiting > 30000) gone("Der Anruf ist nicht mehr da.");
     return;
   }
-  if (c.phase === "ended") { step(c.since ? "ende" : "fehler"); gone(c.text); return; }
+  if (c.phase === "ended") { step(c.since ? "ende" : c.no ? "abgelehnt" : "fehler"); gone(c.text); return; }
   if (c.phase === "ringing") { step("klingelt"); if (auto) { auto = false; take(); return; } }
   if (c.phase === "active") step(c.audio ? "ton" : "gespraech");
   const s = c.since ? Math.floor((Date.now() - c.since) / 1000) : 0;
-  say({ ringing: "Eingehender Anruf", connecting: "Nehme an … (Mikrofon erlauben, falls gefragt)", active: `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}${c.muted ? " · stumm" : ""}` }[c.phase] || "");
+  say({ ringing: "Eingehender Anruf", connecting: "Nehme an … (Mikrofon erlauben, falls gefragt)", active: `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}${c.muted ? " · " + t("stumm") : ""}` }[c.phase] || "");
   const v = [c.phase, c.muted, keys].join(); if (v === view) return; view = v;
   $("act").innerHTML = c.phase === "ringing" ? `<div class="r">${btn("no", "Ablehnen", "off")}${btn("yes", "Annehmen", "go")}</div>`
     : `${keys ? `<div class="k">${[..."123456789*0#"].map((k) => `<button data-k="${k}">${k}</button>`).join("")}</div>` : ""}${c.phase === "active" ? `<div class="r">${btn("mu", c.muted ? "Ton wieder an" : "Stummschalten")}${btn("ke", keys ? "Tasten ausblenden" : "Tasten")}</div>` : ""}${btn("no", "Auflegen", "off")}`;
@@ -59,7 +62,7 @@ try {
   if (!info.available) gone("Dieser Anruf ist schon beendet.");
   else {
     step("offen"); waiting = Date.now();
-    $("who").textContent = info.call.name || info.call.number; if (info.call.name) $("num").textContent = info.call.number;
+    $("who").textContent = info.call.name || t(info.call.number); if (info.call.name) $("num").textContent = info.call.number;
     document.title = info.call.name || info.call.number;
     p.attach(draw, p.hass); draw(); setInterval(draw, 1000);
     addEventListener("pagehide", () => { if (!over) step("geschlossen"); p.stop(); });

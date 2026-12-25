@@ -122,6 +122,9 @@
       },
       "voicemail_after": {
         "name": "Anrufbeantworter Wartezeit"
+      },
+      "voicemail_keep": {
+        "name": "Nachrichten löschen nach"
       }
     },
     "button": {
@@ -156,7 +159,8 @@
           "ext_data": "Nebenstelle einrichten oder ändern",
           "persons": "Nebenstellen für Personen anlegen",
           "ext_remove": "Nebenstelle entfernen",
-          "debug": "SIP-Protokoll (Fehlersuche)"
+          "debug": "SIP-Protokoll (Fehlersuche)",
+          "renew_key": "Internes Passwort erneuern"
         }
       },
       "notify": {
@@ -238,6 +242,10 @@
         "data": {
           "persons": "Personen"
         }
+      },
+      "renew_key": {
+        "title": "Internes Passwort erneuern",
+        "description": "Die Integration und die App melden sich mit einem eigenen Passwort aneinander an. Hier wird ein neues erzeugt und auf beiden Seiten eingetragen. Du musst dir nichts merken. Die App startet danach neu, laufende Gespräche werden beendet. Die Passwörter der Nebenstellen bleiben gleich."
       }
     },
     "error": {
@@ -259,7 +267,9 @@
       "app_unreachable": "Die App ist gerade nicht erreichbar.",
       "save_failed": "Die App ließ sich nicht einstellen. Bitte in der App unter Konfiguration eintragen.",
       "no_extensions": "Es ist keine Nebenstelle eingerichtet.",
-      "no_persons": "Alle Personen haben schon eine Nebenstelle, oder es gibt keine Personen in Home Assistant."
+      "no_persons": "Alle Personen haben schon eine Nebenstelle, oder es gibt keine Personen in Home Assistant.",
+      "key_renewed": "Das interne Passwort ist erneuert. Die App startet gerade neu, die Telefone melden sich in wenigen Minuten wieder an.",
+      "not_app": "Das geht nur mit der mitgelieferten App SIP HomePBX (Asterisk)."
     }
   },
   "exceptions": {

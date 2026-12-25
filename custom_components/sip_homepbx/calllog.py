@@ -11,7 +11,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
-from .const import DOMAIN, LATE_CHANNEL_PREFIX, TRUNK_PREFIX
+from .const import BLOCKED_USER_EVENT, DOMAIN, LATE_CHANNEL_PREFIX, TRUNK_PREFIX
 
 STORAGE_VERSION = 1
 MAX_ENTRIES = 50
@@ -29,6 +29,22 @@ KINDS = {
     "internal": INTERNAL,
 }
 
+# Warum kam ein Anruf nicht zustande? Steht als "grund" in der Anrufliste.
+_BY_CAUSE = {
+    1: "falsche_nummer", 22: "falsche_nummer", 28: "falsche_nummer",
+    17: "besetzt", 21: "abgelehnt",
+    18: "keine_antwort", 19: "keine_antwort",
+    3: "nicht_erreichbar", 20: "nicht_erreichbar", 27: "nicht_erreichbar",
+    34: "nicht_erreichbar", 38: "nicht_erreichbar", 41: "nicht_erreichbar", 42: "nicht_erreichbar",
+}  # fmt: skip
+_BY_STATUS = {
+    "BUSY": "besetzt",
+    "NOANSWER": "keine_antwort",
+    "CONGESTION": "nicht_erreichbar",
+    "CHANUNAVAIL": "nicht_erreichbar",
+}
+BLOCKED_KINDS = {"ausland", "teuer", "notruf"}
+
 _ENDPOINT = re.compile(r"^PJSIP/(.+)-[0-9a-fA-F]{8}$")
 
 
@@ -43,6 +59,13 @@ def _kind(channel: dict[str, Any] | None) -> tuple[str, str] | None:
     if endpoint.startswith(TRUNK_PREFIX):
         return ("trunk", endpoint.removeprefix(TRUNK_PREFIX))
     return ("ext", endpoint)
+
+
+def _reason(status: str, cause: int) -> str:
+    """Grund, warum niemand dran war. Ohne Endergebnis hat der Anrufer selbst aufgelegt."""
+    if status in ("", "CANCEL"):
+        return "aufgelegt"
+    return _BY_CAUSE.get(cause) or _BY_STATUS.get(status, "nicht_erreichbar")
 
 
 def _dialed(event: dict[str, Any]) -> str:
@@ -68,6 +91,7 @@ class CallLog:
         self._is_forward = is_forward
         self.entries: list[dict[str, Any]] = []
         self._active: dict[str, dict[str, Any]] = {}
+        self._peers: dict[str, str] = {}  # angerufener Kanal -> Kanal des Anrufers
 
     async def async_load(self) -> None:
         data = await self._store.async_load() or {}
@@ -84,6 +108,8 @@ class CallLog:
             self._dial(event)
         elif kind == "ChannelDestroyed":
             self._destroyed(event)
+        elif kind == "ChannelUserevent" and event.get("eventname") == BLOCKED_USER_EVENT:
+            self._blocked(event)
 
     def _dial(self, event: dict[str, Any]) -> None:
         caller = event.get("caller") or {}
@@ -114,11 +140,17 @@ class CallLog:
                 "nummer": number,
                 "nebenstelle": ext,
                 "_answered_at": None,
+                "_status": "",
+                "_cause": 0,
             }
             self._active[cid] = call
         if call["richtung"] == INCOMING and p_kind[0] == "trunk":
             # Rufumleitung nach außen (die Nummer steht nur im ersten Ereignis)
             call.setdefault("_forward", _dialed(event))
+        if peer_id := (event.get("peer") or {}).get("id"):
+            self._peers[peer_id] = cid
+        if status in _BY_STATUS or status == "CANCEL":
+            call["_status"] = status
         if status == "ANSWER" and call["_answered_at"] is None:
             call["_answered_at"] = time.monotonic()
             if call["richtung"] == INCOMING:
@@ -128,15 +160,38 @@ class CallLog:
 
     def _destroyed(self, event: dict[str, Any]) -> None:
         cid = (event.get("channel") or {}).get("id")
+        owner = self._active.get(self._peers.pop(cid, ""))
+        if owner is not None:
+            owner["_cause"] = int(event.get("cause") or 0)
         call = self._active.pop(cid, None) if cid else None
         if call is None:
             return
         answered_at = call.pop("_answered_at")
         call.pop("_forward", None)
+        status, cause = call.pop("_status"), call.pop("_cause")
+        self._peers = {peer: caller for peer, caller in self._peers.items() if caller != cid}
         call["dauer"] = round(time.monotonic() - answered_at) if answered_at else 0
         if answered_at is None and call["richtung"] == INCOMING:
             call["richtung"] = MISSED
+        elif answered_at is None:
+            call["grund"] = _reason(status, cause)
         self._add(call)
+
+    def _blocked(self, event: dict[str, Any]) -> None:
+        """Ein gesperrtes Ziel wurde gewählt (App ab 0.17.0)."""
+        data = event.get("userevent") or {}
+        kind = _kind(event.get("channel"))
+        reason = str(data.get("Reason") or "").strip()
+        self._add(
+            {
+                "zeit": dt_util.now().isoformat(timespec="seconds"),
+                "richtung": OUTGOING,
+                "nummer": str(data.get("Number") or "").strip(),
+                "nebenstelle": kind[1] if kind and kind[0] == "ext" else "Fernwahl",
+                "dauer": 0,
+                "grund": f"gesperrt_{reason}" if reason in BLOCKED_KINDS else "gesperrt",
+            }
+        )
 
     def add_missed(self, number: str) -> None:
         """Trage einen Anruf nach, bei dem kein Telefon klingeln konnte."""

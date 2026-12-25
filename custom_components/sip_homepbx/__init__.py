@@ -17,6 +17,7 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.components.frontend import add_extra_js_url
 from homeassistant.components.http.auth import async_sign_path
 from homeassistant.helpers.network import get_url
+from homeassistant.helpers.service import async_register_admin_service
 from homeassistant.helpers.typing import ConfigType
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
@@ -168,10 +169,12 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     async def clear_qr(call: ServiceCall) -> None:
         hass.data[DOMAIN]["provision"].clear()
 
-    hass.services.async_register(DOMAIN, SERVICE_ADD_EXTENSION, add_extension)
-    hass.services.async_register(DOMAIN, SERVICE_CREATE_QR, create_qr)
+    # Zugänge anlegen, zeigen und löschen dürfen nur Administratoren
+    async_register_admin_service(hass, DOMAIN, SERVICE_ADD_EXTENSION, add_extension, schema=None)
+    async_register_admin_service(hass, DOMAIN, SERVICE_CREATE_QR, create_qr, schema=None)
+    async_register_admin_service(hass, DOMAIN, SERVICE_REMOVE_EXTENSION, remove_extension, schema=None)
     hass.services.async_register(DOMAIN, SERVICE_CLEAR_QR, clear_qr)
-    hass.services.async_register(DOMAIN, SERVICE_REMOVE_EXTENSION, remove_extension)
+
     def _machine():
         for entry in hass.config_entries.async_entries(DOMAIN):
             if getattr(entry, "runtime_data", None):
