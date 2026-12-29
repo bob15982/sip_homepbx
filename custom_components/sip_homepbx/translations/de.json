@@ -171,14 +171,16 @@
           "notify_entities": "Geräte mit Meldungs-Entität (zum Beispiel Alexa)",
           "speakers": "Lautsprecher für eine Ansage",
           "tts_entity": "Sprachausgabe für die Ansage (nötig für Lautsprecher)",
-          "notify_offline": "Melden, wenn eine Nebenstelle länger als 2 Minuten abgemeldet ist"
+          "notify_offline": "Melden, wenn eine Nebenstelle länger als 2 Minuten abgemeldet ist",
+          "notify_link": "Seite beim Antippen der Meldung"
         },
         "data_description": {
           "notify_services": "Wähle die Handys, die bei einem Anruf eine Meldung bekommen.",
           "notify_entities": "Zum Beispiel Alexa-Geräte, die Meldungen als Entität annehmen.",
           "speakers": "Diese Lautsprecher sagen den Anruf an.",
           "tts_entity": "Wird für die Ansage auf Lautsprechern gebraucht.",
-          "notify_offline": "Du bekommst eine Meldung, wenn Anrufe dort nicht mehr ankommen."
+          "notify_offline": "Du bekommst eine Meldung, wenn Anrufe dort nicht mehr ankommen.",
+          "notify_link": "Zum Beispiel /mein-dashboard/telefon. Gilt für Handys mit der Home-Assistant-App. Leer lassen: Es öffnet sich nur die App."
         }
       },
       "trunk_provider": {

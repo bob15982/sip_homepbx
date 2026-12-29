@@ -57,6 +57,7 @@ TRUNK_CONTEXT_PREFIX = "from-trunk-"
 NOTIFY_TAG = "sip_homepbx_call"
 
 CONF_NOTIFY_OFFLINE = "notify_offline"
+CONF_NOTIFY_LINK = "notify_link"
 OFFLINE_AFTER_SECONDS = 120
 # Nach einem Neustart der Anlage melden sich die Telefone erst nach bis zu 5 Minuten wieder an
 RESTART_GRACE_SECONDS = 360

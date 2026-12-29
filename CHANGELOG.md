@@ -1,5 +1,8 @@
 # Änderungen
 
+## 0.33.0
+- Neu: Unter Konfigurieren, *Meldungen bei Anrufen*, lässt sich eine Dashboard-Seite eintragen (zum Beispiel `/mein-dashboard/telefon`). Sie öffnet sich, wenn du am Handy auf eine Meldung tippst: verpasster Anruf, neue Nachricht, Telefon nicht erreichbar. Eingehende Anrufe nimmst du weiter per Antippen an, wenn das Annehmen am Handy eingerichtet ist. Bleibt das Feld leer, ändert sich nichts.
+
 ## 0.32.1
 
 - Behoben: *Internes Passwort erneuern* erkannte die eigene App nicht, wenn sie sich selbst bei Home Assistant gemeldet hatte.

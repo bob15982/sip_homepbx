@@ -48,6 +48,7 @@ from .api import AriAuthError, AriClient, AriConnectionError
 from .cleanup import async_forget_extension
 from .const import (
     CONF_NOTIFY_ENTITIES,
+    CONF_NOTIFY_LINK,
     CONF_NOTIFY_OFFLINE,
     CONF_NOTIFY_SERVICE,
     CONF_NOTIFY_SERVICES,
@@ -383,6 +384,10 @@ class SipHomePbxOptionsFlow(OptionsFlowWithReload):
                         CONF_NOTIFY_OFFLINE,
                         default=options.get(CONF_NOTIFY_OFFLINE, True),
                     ): bool,
+                    vol.Optional(
+                        CONF_NOTIFY_LINK,
+                        description={"suggested_value": options.get(CONF_NOTIFY_LINK)},
+                    ): TextSelector(),
                     vol.Optional(
                         CONF_SPEAKERS,
                         description={"suggested_value": options.get(CONF_SPEAKERS)},

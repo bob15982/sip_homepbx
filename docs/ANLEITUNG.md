@@ -57,6 +57,7 @@ In der Telefon-Karte unter *Wähltasten* bei *Anrufen über* "Dieses Gerät" wä
 - Der Ton geht direkt zwischen Browser und Anlage. Unterwegs braucht das Gerät deshalb ein VPN ins Heimnetz (zum Beispiel WireGuard oder Tailscale). Nur die https-Adresse freizugeben reicht nicht.
 - Eingehende Anrufe klingeln im Browser, solange die Seite mit der Karte offen ist. Ein- und ausschalten je Gerät: Einstellungen, *Auf diesem Gerät klingeln*.
 - **Bei geschlossener Seite:** Unter Konfigurieren, *Meldungen bei Anrufen*, die Handys wählen (`mobile_app_...`) und in der Karte im Menü mit den drei Punkten unter Einstellungen *Anrufe per Benachrichtigung* einschalten. Bei einem Anruf die Meldung antippen, dann öffnet sich die Seite zum Annehmen. Tippen mehrere Personen darauf, klingelt es bei allen, bis zu vier Handys gleichzeitig. Den Klingelton stellst du am Handy ein: Benachrichtigungen der Home-Assistant-App, Kanal "Telefon klingelt".
+- **Seite beim Antippen:** Unter Konfigurieren, *Meldungen bei Anrufen*, eine Dashboard-Seite eintragen, zum Beispiel `/mein-dashboard/telefon`. Sie öffnet sich beim Antippen der übrigen Meldungen (verpasster Anruf, neue Nachricht, Telefon nicht erreichbar).
 - Alle Browser teilen sich eine eingebaute Nebenstelle (70, oder die nächste freie Nummer). Sie ist über diese Nummer auch intern erreichbar.
 
 ## 6. Funktionen

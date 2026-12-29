@@ -11,6 +11,7 @@ from homeassistant.exceptions import HomeAssistantError
 
 from .const import (
     CONF_NOTIFY_ENTITIES,
+    CONF_NOTIFY_LINK,
     CONF_NOTIFY_SERVICE,
     CONF_NOTIFY_SERVICES,
     CONF_SPEAKERS,
@@ -30,6 +31,12 @@ def notify_services(entry: ConfigEntry) -> list[str]:
     if old and old not in services:
         services.append(old)
     return services
+
+
+def link_data(entry: ConfigEntry) -> dict[str, str]:
+    """Seite, die beim Antippen aufgeht (Android: clickAction, iPhone: url). Leer: nur die App."""
+    link = (entry.options.get(CONF_NOTIFY_LINK) or "").strip()
+    return {"clickAction": link, "url": link} if link else {}
 
 
 def _who(call: dict[str, Any]) -> str:
@@ -68,6 +75,7 @@ async def async_notify_call(
                 "importance": "high",
                 "ttl": 0,
                 "priority": "high",
+                **link_data(entry),
             }
             if link:
                 payload["message"] = f"{who} · Antippen zum Annehmen"
@@ -152,7 +160,11 @@ async def async_notify_text(
             continue
         payload: dict[str, Any] = {"title": title, "message": message}
         if mobile:
-            payload["data"] = {"tag": tag, "channel": "Telefonanlage"}
+            payload["data"] = {
+                "tag": tag,
+                "channel": "Telefonanlage",
+                **link_data(entry),
+            }
         await _call(hass, service, payload)
     entities = entry.options.get(CONF_NOTIFY_ENTITIES) or []
     if entities and not clear:
